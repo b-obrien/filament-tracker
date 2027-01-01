@@ -4,51 +4,30 @@
 
 Tracks your spools, what each print used and what it cost.
 
-## Start it
+It runs on Unraid with Docker Compose. To use another computer, see
+[Not using Unraid?](#not-using-unraid) below.
 
-1. Install Docker Desktop from https://www.docker.com/products/docker-desktop and open it.
-   Wait until it says the engine is running. (On a NAS or Linux server, use its own Docker.)
-2. On this GitHub page click **Code > Download ZIP**, then unzip it somewhere permanent, such as Documents.
-3. Open a terminal in the folder that contains `docker-compose.yml`:
-   - **Windows:** open the folder, click the address bar, type `cmd`, press Enter.
-   - **Mac:** open the Terminal app, type `cd ` (with a space), drag the folder in, press Enter.
-4. Type this and press Enter. The first run takes longer because it downloads Python.
+## Install
 
-       docker compose up -d --build
+1. **Add Docker Compose to Unraid.** It isn't built in. In Unraid's **Apps** tab, search for
+   **Compose Manager Plus** and install it.
+2. **Open the terminal** (`>_`, top right of the Unraid page).
+3. **Download the Compose file** into its own folder by pasting these lines:
 
-5. Open http://localhost:8484 in your browser.
+       mkdir -p /mnt/user/appdata/filament-tracker-compose
+       cd /mnt/user/appdata/filament-tracker-compose
+       curl -fO https://raw.githubusercontent.com/b-obrien/filament-tracker/main/docker-compose.yml
 
-To use it on your phone, connect to the same Wi-Fi and open `http://` + that computer's
-IP address + `:8484`, for example `http://192.168.1.50:8484`.
-The computer has to be on with Docker running.
+4. **Start it:**
 
-## Unraid, through GitHub
+       docker compose up -d
 
-GitHub packages the app each time its files change (see the **Actions** tab).
+5. Open `http://YOUR-UNRAID-IP:8484` in your browser. It works on your phone too, on the same Wi-Fi.
 
-**Once only:** after the first green tick in Actions, make the download public. On your GitHub
-profile open **Packages > filament-tracker > Package settings > Change visibility > Public**.
+**Already installed it with the older `docker run` block?** Run this once before step 4. It removes
+the old container but not your spools, which the new one picks up:
 
-**Install or update on Unraid**
-
-Open Unraid's terminal (`>_`, top right) and paste this whole block:
-
-    NAME=b-obrien
-    docker pull ghcr.io/$NAME/filament-tracker:latest && {
-    mkdir -p /mnt/user/appdata/filament-tracker
-    chown -R 99:100 /mnt/user/appdata/filament-tracker
-    docker rm -f filament-tracker 2>/dev/null
-    docker run -d --name filament-tracker --init --restart always --user 99:100 \
-      -p 8484:8484 -v /mnt/user/appdata/filament-tracker:/data \
-      -e LOW_GRAMS=150 -e CURRENCY='$' \
-      --label net.unraid.docker.webui='http://[IP]:[PORT:8484]/' \
-      ghcr.io/$NAME/filament-tracker:latest
-    }
-
-Then open `http://` + your Unraid server's IP address + `:8484`.
-
-Paste the same block again whenever the app changes on GitHub. Your spools are kept in
-`appdata/filament-tracker`, outside the app. If the download fails, the running copy is left alone.
+    docker rm -f filament-tracker
 
 ## Everyday use
 
@@ -63,44 +42,69 @@ Paste the same block again whenever the app changes on GitHub. Your spools are k
 
 ## Commands
 
-Run these in the same folder.
+Go to the folder first, every time you open the terminal:
+
+    cd /mnt/user/appdata/filament-tracker-compose
 
 | To do this | Type this |
 |---|---|
+| Update to the newest version | `docker compose up -d` |
 | Stop | `docker compose stop` |
 | Start again | `docker compose start` |
-| Apply changes to the files | `docker compose up -d --build` |
 | See error messages | `docker compose logs` |
+| Remove the app but keep your spools | `docker compose down` |
 
-**Never run `docker compose down -v`. The `-v` deletes your data.**
-
-Use **Backup** at the bottom of the page now and then and keep the file somewhere safe.
-**Restore** replaces everything in the app with that file.
+Updating doesn't download `docker-compose.yml` again, so your settings stay as you left them.
 
 ## Settings
 
-Edit `docker-compose.yml` in Notepad to change the low-filament warning, currency or port,
-then run `docker compose up -d --build`.
+Change these in `docker-compose.yml`:
+
+    nano /mnt/user/appdata/filament-tracker-compose/docker-compose.yml
+
+Save with Ctrl+O then Enter, and leave with Ctrl+X. Then run `docker compose up -d` in that folder.
+
+| Setting | What it does |
+|---|---|
+| `LOW_GRAMS` | Warns when a spool has this many grams left |
+| `CURRENCY` | The symbol shown before prices. Write a dollar sign as `$$` |
+| `"8484:8484"` | The port. Change only the first number, such as `"8485:8484"` |
+
+Brands are managed in the app itself, under **Settings**.
+
+## Your data
+
+Your spools are stored in `/mnt/user/appdata/filament-tracker`. Don't delete that folder.
+Use **Backup** at the bottom of the page now and then and keep the file somewhere safe.
+**Restore** replaces everything in the app with that file.
 
 ## If something goes wrong
 
-- **"Cannot connect to the Docker daemon"** or **"docker_engine"**: Docker Desktop isn't open.
-- **"port is already allocated"**: change `"8484:8484"` to `"8485:8484"` and use 8485 in the address.
-- **"no configuration file provided"**: the terminal is in the wrong folder. Repeat step 3.
-- **Phone can't connect:** allow Docker through the computer's firewall on private networks.
+- **"'compose' is not a docker command"** or **"unknown shorthand flag: 'd'"**: Compose Manager Plus isn't installed. See step 1.
+- **"no configuration file provided"**: run the `cd` line under Commands first.
+- **"container name is already in use"**: run `docker rm -f filament-tracker`, then `docker compose up -d`.
+- **"port is already allocated"**: change the port under Settings.
+- **"denied"** or **"unauthorized"**: the package on GitHub is still private. Its owner can change
+  that under **Packages > filament-tracker > Package settings > Change visibility > Public**.
 
 ## Keep it at home
 
 There is no login, so anyone on your network can use it. Don't forward its port to the internet.
 
+## Not using Unraid?
+
+Download `docker-compose.yml` into a folder and change the line under `volumes:` to
+`- ./data:/data`, which keeps your spools in a `data` folder beside it. On Linux, also set `PUID`
+and `PGID` to your own user's numbers (type `id` to see them). Then run `docker compose up -d` in
+that folder and open http://localhost:8484.
+
 ## Optional: show it in Home Assistant
 
-Add this to Home Assistant's `configuration.yaml`, with the IP address of the computer running
-the tracker, then restart Home Assistant:
+Add this to Home Assistant's `configuration.yaml`, with your Unraid server's IP address, then restart Home Assistant:
 
 ```yaml
 rest:
-  - resource: http://YOUR-COMPUTER-IP:8484/api/summary
+  - resource: http://YOUR-UNRAID-IP:8484/api/summary
     scan_interval: 300
     sensor:
       - name: Filament spools low

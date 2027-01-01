@@ -2,9 +2,7 @@ FROM python:3.13-slim
 WORKDIR /app
 COPY app.py .
 COPY static ./static
-# Run as an ordinary user rather than an administrator
-RUN useradd app && mkdir /data && chown app /data
-USER app
-ENV DATA_DIR=/data
+ENV DATA_DIR=/data PUID=99 PGID=100
 EXPOSE 8484
+# app.py switches to an ordinary user (PUID/PGID) before it starts serving
 CMD ["python", "app.py"]

@@ -1,16 +1,18 @@
 services:
   filament-tracker:
-    build: .
+    image: ghcr.io/b-obrien/filament-tracker:latest
+    pull_policy: always            # get the newest version each time you run "up"
     container_name: filament-tracker
     init: true
-    restart: unless-stopped        # starts again after a reboot
+    restart: always                # starts again after a reboot
     ports:
       - "8484:8484"                # change the FIRST number if 8484 is taken
     environment:
       LOW_GRAMS: "150"             # warn when a spool has this much left
       CURRENCY: "$$"               # shows as $ (Docker needs it doubled)
+      PUID: "99"                   # the user and group that own your data;
+      PGID: "100"                  # 99 and 100 are the Unraid defaults
     volumes:
-      - filament-data:/data        # your data lives here, separate from the app
-
-volumes:
-  filament-data:
+      - /mnt/user/appdata/filament-tracker:/data   # your spools are stored here
+    labels:
+      net.unraid.docker.webui: "http://[IP]:[PORT:8484]/"

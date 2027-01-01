@@ -397,8 +397,24 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def drop_admin_rights():
+    """In Docker: hand the data folder to an ordinary user, then carry on as that user."""
+    if not hasattr(os, "getuid") or os.getuid() != 0 or "PUID" not in os.environ:
+        return
+    uid, gid = int(os.environ["PUID"]), int(os.environ.get("PGID", "100"))
+    for path in [DATA_DIR, *DATA_DIR.glob("filament.db*")]:
+        try:
+            os.chown(path, uid, gid)
+        except OSError as err:  # some network drives don't allow it
+            print(f"Couldn't change the owner of {path}: {err}", flush=True)
+    os.setgroups([])
+    os.setgid(gid)
+    os.setuid(uid)
+
+
 if __name__ == "__main__":
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    drop_admin_rights()
     set_up_database()
     print(f"Filament Tracker is running on port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
