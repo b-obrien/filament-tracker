@@ -13,7 +13,9 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 DB_FILE = DATA_DIR / "filament.db"
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+FILES = {"/": ("index.html", "text/html; charset=utf-8"),
+         "/qrcode.js": ("qrcode.js", "text/javascript; charset=utf-8")}
 PORT = int(os.environ.get("PORT", "8484"))
 LOW_GRAMS = float(os.environ.get("LOW_GRAMS", "150"))
 CURRENCY = os.environ.get("CURRENCY", "$")
@@ -387,8 +389,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 raise Problem("That file is too large.", 413)
             raw = self.rfile.read(size)
-            if self.command == "GET" and path == "/":
-                return self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if self.command == "GET" and path in FILES:
+                name, kind = FILES[path]
+                return self.reply(200, (STATIC / name).read_bytes(), kind)
             for method, pattern, action in ROUTES:
                 match = re.fullmatch(pattern, path)
                 if not match or method != self.command:

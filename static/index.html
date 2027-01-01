@@ -67,6 +67,20 @@ input[type=color]{padding:4px;height:42px}
 .err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
+.qr{min-height:0!important;padding:2px 8px!important;font-size:.9rem}
+.one{margin:18px 0 16px}
+/* QR labels are 50 x 25 mm, black on white even in dark mode */
+.label{width:50mm;height:25mm;padding:1.5mm;display:flex;gap:2mm;align-items:center;background:#fff;color:#000;font-size:8pt;line-height:1.2;overflow:hidden;break-inside:avoid}
+.label svg{width:22mm;height:22mm;flex:none}
+.label div{min-width:0;overflow-wrap:anywhere;max-height:22mm;overflow:hidden}
+.label b,.label span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+.label b{font-size:10pt;-webkit-line-clamp:2}
+#qrView .label{zoom:1.6;margin:auto;border-radius:1mm}
+#sheet{display:none}
+@page{margin:0}
+@page sheet{margin:10mm}
+@media print{html,body{background:#fff}body>*{display:none!important}body>#sheet{display:flex!important;flex-wrap:wrap;gap:3mm}#sheet.many{page:sheet}#sheet.many .label{border:.2mm dashed #999}}
+@media(max-width:480px){#qrView .label{zoom:1.35}#qrDlg .end{gap:6px}#qrDlg .end button{padding:9px 10px;white-space:nowrap}}
 @media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header{gap:8px}header button{flex:1 1 auto;padding:9px 8px;white-space:nowrap}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
 </style>
 </head>
@@ -98,6 +112,7 @@ input[type=color]{padding:4px;height:42px}
   </div>
 </main>
 <main id="home">
+  <div class="one" id="one" hidden><button id="allBtn">Show all spools</button></div>
   <p class="totals" id="totals"></p>
   <div class="tools" id="tools">
     <input id="search" type="search" placeholder="Search brand, colour or location" aria-label="Search spools">
@@ -110,7 +125,7 @@ input[type=color]{padding:4px;height:42px}
   <div id="spools"></div>
   <section id="history" hidden><h2>Print history</h2><ul class="log" id="log"></ul><button class="link" id="more">Show all prints</button></section>
   <footer>
-    <button class="link" id="backup">Backup</button><button class="link" id="restore">Restore</button>
+    <button class="link" id="labels">Print all QR labels</button><button class="link" id="backup">Backup</button><button class="link" id="restore">Restore</button>
     <input type="file" id="file" accept=".json" hidden aria-label="Backup file">
   </footer>
 </main>
@@ -158,9 +173,19 @@ input[type=color]{padding:4px;height:42px}
   <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save name</button></div>
 </form></dialog>
 
+<dialog id="qrDlg" aria-labelledby="qrTitle">
+  <h2 id="qrTitle">QR label</h2>
+  <div id="qrView"></div>
+  <p class="hint">Stick this on the spool. Scanning it with a phone on your Wi-Fi opens this spool.</p>
+  <p class="err" role="alert"></p>
+  <div class="end"><button type="button" data-close>Close</button><button type="button" id="qrSave">Save image</button><button type="button" class="main" id="qrPrint">Print label</button></div>
+</dialog>
+<div id="sheet"></div>
+
 <datalist id="brands"></datalist><datalist id="materials"></datalist><datalist id="places"></datalist>
 <div id="toast" role="status" hidden></div>
 
+<script src="/qrcode.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -201,12 +226,13 @@ function spoolSvg(s) {
 }
 function card(s) {
   const low = !s.finished && s.remaining_g <= state.low_grams;
-  return `<article class="spool"><div class="top">${spoolSvg(s)}<div>
+  return `<article class="spool" data-id="${s.id}"><div class="top">${spoolSvg(s)}<div>
     <div class="name">${esc(s.color_name)}</div><div class="meta">${esc(s.brand)} ${esc(s.material)}</div>
     <div class="left">${g(s.remaining_g)} <small>of ${g(s.full_g)}</small></div>
-    ${s.location ? `<div class="meta">${esc(s.location)}</div>` : ""}${low ? `<span class="tag">Running low</span>` : ""}</div></div>
+    ${s.location ? `<div class="meta">${esc(s.location)}</div>` : ""}${low ? `<span class="tag">Running low</span>` : ""}
+    <div class="meta">Spool ${s.id}<button class="link qr" data-do="qr" aria-label="QR code for spool ${s.id}">QR code</button></div></div></div>
     ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
-    <div class="acts" data-id="${s.id}">${s.finished
+    <div class="acts">${s.finished
       ? `<button data-do="reopen">Use again</button><button class="link" data-do="remove">Delete</button>`
       : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button><button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}</div></article>`;
 }
@@ -224,17 +250,22 @@ function draw() {
   $("material").innerHTML = `<option value="">All materials</option>` + mats.map(m => `<option>${esc(m)}</option>`).join("");
   if (mats.includes(kept)) $("material").value = kept;
   const words = $("search").value.toLowerCase().split(/\s+/), mat = $("material").value, fin = Number($("show").value);
-  const list = state.spools.filter(s => s.finished === fin && (!mat || s.material === mat) &&
-    words.every(w => `${label(s)} ${s.location} ${s.notes}`.toLowerCase().includes(w)));
+  // A scanned QR code opens the page at #spool-12, which shows only that spool.
+  const only = scanned();
+  $("one").hidden = !only; $("totals").hidden = !!only; if (only) $("tools").hidden = true;
+  const list = only ? state.spools.filter(s => s.id === only) : state.spools.filter(s => s.finished === fin && (!mat || s.material === mat) &&
+    words.every(w => `${label(s)} ${s.location} ${s.notes} spool ${s.id}`.toLowerCase().includes(w)));
   if ($("sort").value === "low") list.sort((a, b) => a.remaining_g - b.remaining_g);
   if ($("sort").value === "loc") list.sort((a, b) => (a.location || "\uffff").localeCompare(b.location || "\uffff", undefined, {numeric: true}));
   $("spools").innerHTML = list.length ? `<div class="grid">${list.map(card).join("")}</div>`
+    : only ? `<div class="empty">Spool ${only} isn't in the tracker any more.</div>`
     : state.spools.length ? `<div class="empty">No spools match.</div>`
     : `<div class="empty"><p>Add your first spool to start tracking.</p><button class="main" id="firstBtn">Add spool</button></div>`;
   if ($("firstBtn")) $("firstBtn").onclick = () => openSpool();
 
-  const prints = allPrints ? state.prints : state.prints.slice(0, 15);
-  $("history").hidden = !state.prints.length; $("more").hidden = allPrints || state.prints.length <= 15;
+  const all = only ? state.prints.filter(p => p.spool_id === only) : state.prints;
+  const prints = allPrints ? all : all.slice(0, 15);
+  $("history").hidden = !all.length; $("more").hidden = allPrints || all.length <= 15;
   $("log").innerHTML = prints.map(p => `<li><span class="dot" style="background:${esc(p.hex)}"></span>
     <div class="what">${esc(p.name)}<div class="meta">${esc(p.spool_label)}, ${esc(new Date(p.created).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}))}</div></div>
     <div class="num">${g(p.grams)}<div class="meta">${esc(money(p.cost))}</div></div>
@@ -255,6 +286,7 @@ function drawLists() {
       <button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`).join("");
   }
 }
+const scanned = () => Number((location.hash.match(/^#spool-(\d+)$/) || [])[1] || 0);
 // Settings has its own address (#settings), so the browser's Back button works.
 function showPage() {
   const on = location.hash === "#settings";
@@ -272,6 +304,45 @@ function openSpool(s, copy) {
   for (const el of $("spoolForm").elements) if (el.name) el.value = v[el.name];
   open("spoolDlg");
 }
+// ---------- QR labels ----------
+let qrSpool = null;
+function qrFor(s) {
+  const code = qrcode(0, "M"); // smallest size that fits, medium damage tolerance
+  code.addData(`${location.origin}/#spool-${s.id}`); code.make();
+  return code;
+}
+function labelHtml(s) {
+  const code = qrFor(s), n = code.getModuleCount();
+  let path = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+  return `<div class="label"><svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code"><path d="${path}"/></svg>
+    <div><b>${esc(s.color_name)}</b><span>${esc(s.brand)}</span><span>${esc(s.material)}</span><span>Spool ${s.id}</span></div></div>`;
+}
+function openQr(s) {
+  qrSpool = s; $("qrView").innerHTML = labelHtml(s); open("qrDlg");
+  if (["localhost", "127.0.0.1"].includes(location.hostname)) $("qrDlg").querySelector(".err").textContent = "Your phone can't open this code, because this page is open as localhost. Open the tracker using the server's IP address, then print.";
+}
+function printLabels(spools) {
+  if (!spools.length) return toast("There are no spools in use to print.");
+  $("sheet").className = spools.length > 1 ? "many" : "";
+  $("sheet").innerHTML = spools.map(labelHtml).join("");
+  window.print();
+}
+function saveLabel(s) { // 50 x 25 mm at 600 dpi, for label printer apps
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 1200; c.height = 600;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 1200, 600); x.fillStyle = "#000";
+  const code = qrFor(s), n = code.getModuleCount(), m = Math.floor(540 / (n + 4)), off = Math.round((600 - m * n) / 2);
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (code.isDark(r, k)) x.fillRect(off + k * m, off + r * m, m, m);
+  let y = 110;
+  const write = (text, font, step, most) => {
+    x.font = font; let line = "", lines = [];
+    for (const w of text.split(" ")) { if (line && x.measureText(line + " " + w).width > 560) { lines.push(line); line = w; } else line = line ? line + " " + w : w; }
+    for (const l of [...lines, line].slice(0, most)) { x.fillText(l, 610, y, 560); y += step; }
+  };
+  write(s.color_name, "bold 84px sans-serif", 92, 2); write(s.brand, "66px sans-serif", 76, 2); write(s.material, "66px sans-serif", 76, 1); write(`Spool ${s.id}`, "66px sans-serif", 76, 1);
+  const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = `spool-${s.id}-label.png`; a.click();
+}
+
 function addRow(id) {
   const div = document.createElement("div"); div.className = "row";
   div.innerHTML = `<label>Spool<select>${state.spools.filter(s => !s.finished).map(s => `<option value="${s.id}">${esc(label(s))} (${g(s.remaining_g)}${s.location ? ", " + esc(s.location) : ""})</option>`).join("")}</select></label>
@@ -282,17 +353,17 @@ function addRow(id) {
 }
 function openPrint(id) { $("printForm").reset(); $("rows").innerHTML = ""; addRow(id); open("printDlg"); }
 
-function onSave(formId, send, msg) {
+function onSave(formId, send, msg, after) {
   const form = $(formId);
   form.onsubmit = async e => {
     e.preventDefault();
     const btn = form.querySelector(".end .main"); btn.disabled = true;
-    try { await send(Object.fromEntries(new FormData(form))); form.closest("dialog").close(); await refresh(); toast(msg); }
+    try { const out = await send(Object.fromEntries(new FormData(form))); form.closest("dialog").close(); await refresh(); toast(msg); if (after) after(out); }
     catch (err) { form.querySelector(".err").textContent = err.message; }
     finally { btn.disabled = false; }
   };
 }
-onSave("spoolForm", d => { d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved");
+onSave("spoolForm", d => { d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved", out => { if (out.id) openQr(state.spools.find(s => s.id === out.id)); });
 onSave("weighForm", d => api("POST", `/api/spools/${editing}/weigh`, d), "Weight saved");
 onSave("printForm", d => api("POST", "/api/prints", {name: d.name, used: [...$("rows").children].map(r => ({spool_id: Number(r.querySelector("select").value), grams: r.querySelector("input").value}))}), "Print saved");
 
@@ -317,7 +388,11 @@ for (const box of document.querySelectorAll("[data-list]")) {
   };
 }
 $("setBtn").onclick = () => location.hash = location.hash === "#settings" ? "" : "settings";
-window.onhashchange = showPage;
+window.onhashchange = draw;
+$("allBtn").onclick = () => location.hash = "";
+$("labels").onclick = () => printLabels(state.spools.filter(s => !s.finished));
+$("qrPrint").onclick = () => printLabels([qrSpool]);
+$("qrSave").onclick = () => saveLabel(qrSpool);
 
 // Keep "left" in step with "full" while adding a new, unopened spool.
 let lastFull = "";
@@ -325,13 +400,14 @@ $("spoolForm").full_g.onfocus = e => lastFull = e.target.value;
 $("spoolForm").full_g.oninput = e => { const r = $("spoolForm").remaining_g; if (!editing && r.value === lastFull) r.value = e.target.value; lastFull = e.target.value; };
 
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
-$("addBtn").onclick = () => openSpool(); $("printBtn").onclick = () => openPrint(); $("addRow").onclick = () => addRow();
+$("addBtn").onclick = () => openSpool(); $("printBtn").onclick = () => { const s = state.spools.find(x => x.id === scanned()); openPrint(s && !s.finished ? s.id : null); }; $("addRow").onclick = () => addRow();
 for (const id of ["search", "material", "sort", "show"]) $(id).oninput = draw;
 $("more").onclick = () => { allPrints = true; draw(); };
 $("spools").onclick = e => {
   const act = e.target.dataset.do; if (!act) return;
-  const s = state.spools.find(x => x.id === Number(e.target.parentElement.dataset.id));
+  const s = state.spools.find(x => x.id === Number(e.target.closest("[data-id]").dataset.id));
   if (act === "print") openPrint(s.id);
+  if (act === "qr") openQr(s);
   if (act === "edit") openSpool(s);
   if (act === "copy") openSpool(s, true);
   if (act === "weigh") { editing = s.id; $("weighForm").reset(); $("weighHint").textContent = `${label(s)}. The empty spool weight of ${g(s.empty_g)} is subtracted for you.`; open("weighDlg"); }

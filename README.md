@@ -32,6 +32,11 @@ download fails, the version you're running is left alone.
 ## Everyday use
 
 - **Add spool** once for each roll.
+- **QR labels** appear when you add a spool, sized 50 x 25 mm. Print the label or save it as an
+  image for a label printer's app. Scan it with your phone to open that spool. Use **QR code** on a
+  spool to get its label again, or **Print all QR labels** at the bottom of the page.
+  Open the tracker by your server's IP address when making labels, because that address goes into
+  the code. If the address changes, print new labels.
 - **Log print** after printing. Your slicer shows the grams per filament after slicing.
   For a multi-colour print, add one line per spool.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the reading.
@@ -113,3 +118,8 @@ rest:
         value_template: "{{ value_json.remaining_kg }}"
         unit_of_measurement: kg
 ```
+
+## Credits
+
+QR codes are drawn with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by
+Kazuhiko Arase (MIT licence), included in `static/qrcode.js`.
