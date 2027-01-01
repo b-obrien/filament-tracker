@@ -4,30 +4,30 @@
 
 Tracks your spools, what each print used and what it cost.
 
-It runs on Unraid with Docker Compose. To use another computer, see
-[Not using Unraid?](#not-using-unraid) below.
+These steps are for Unraid. To use another computer, see [Not using Unraid?](#not-using-unraid).
 
-## Install
+## Install or update
 
-1. **Add Docker Compose to Unraid.** It isn't built in. In Unraid's **Apps** tab, search for
-   **Compose Manager Plus** and install it.
-2. **Open the terminal** (`>_`, top right of the Unraid page).
-3. **Download the Compose file** into its own folder by pasting these lines:
+1. Open the Unraid terminal (`>_`, top right of the Unraid page).
+2. Paste this whole block and press Enter:
 
-       mkdir -p /mnt/user/appdata/filament-tracker-compose
-       cd /mnt/user/appdata/filament-tracker-compose
-       curl -fO https://raw.githubusercontent.com/b-obrien/filament-tracker/main/docker-compose.yml
+```bash
+docker pull ghcr.io/b-obrien/filament-tracker:latest && {
+docker rm -f filament-tracker 2>/dev/null
+docker run -d --name filament-tracker --init --restart always \
+  -p 8484:8484 \
+  -v /mnt/user/appdata/filament-tracker:/data \
+  -e LOW_GRAMS=150 \
+  -e CURRENCY='$' \
+  --label net.unraid.docker.webui='http://[IP]:[PORT:8484]/' \
+  ghcr.io/b-obrien/filament-tracker:latest
+}
+```
 
-4. **Start it:**
+3. Open `http://YOUR-UNRAID-IP:8484` in your browser. It works on your phone too, on the same Wi-Fi.
 
-       docker compose up -d
-
-5. Open `http://YOUR-UNRAID-IP:8484` in your browser. It works on your phone too, on the same Wi-Fi.
-
-**Already installed it with the older `docker run` block?** Run this once before step 4. It removes
-the old container but not your spools, which the new one picks up:
-
-    docker rm -f filament-tracker
+**To update, paste the same block again.** It replaces the app but keeps your spools. If the
+download fails, the version you're running is left alone.
 
 ## Everyday use
 
@@ -42,33 +42,26 @@ the old container but not your spools, which the new one picks up:
 
 ## Commands
 
-Go to the folder first, every time you open the terminal:
-
-    cd /mnt/user/appdata/filament-tracker-compose
-
 | To do this | Type this |
 |---|---|
-| Update to the newest version | `docker compose up -d` |
-| Stop | `docker compose stop` |
-| Start again | `docker compose start` |
-| See error messages | `docker compose logs` |
-| Remove the app but keep your spools | `docker compose down` |
+| Stop | `docker stop filament-tracker` |
+| Start again | `docker start filament-tracker` |
+| Restart | `docker restart filament-tracker` |
+| See error messages | `docker logs filament-tracker` |
+| Remove the app but keep your spools | `docker rm -f filament-tracker` |
 
-Updating doesn't download `docker-compose.yml` again, so your settings stay as you left them.
+You can also stop, start and restart it from Unraid's Docker tab.
 
 ## Settings
 
-Change these in `docker-compose.yml`:
+Change these in the install block, then paste the whole block again. Keep a copy of your changed
+block so you use the same settings next time you update.
 
-    nano /mnt/user/appdata/filament-tracker-compose/docker-compose.yml
-
-Save with Ctrl+O then Enter, and leave with Ctrl+X. Then run `docker compose up -d` in that folder.
-
-| Setting | What it does |
+| Part of the block | What it does |
 |---|---|
-| `LOW_GRAMS` | Warns when a spool has this many grams left |
-| `CURRENCY` | The symbol shown before prices. Write a dollar sign as `$$` |
-| `"8484:8484"` | The port. Change only the first number, such as `"8485:8484"` |
+| `LOW_GRAMS=150` | Warns when a spool has this many grams left |
+| `CURRENCY='$'` | The symbol shown before prices |
+| `-p 8484:8484` | The port. Change only the first number, such as `-p 8485:8484` |
 
 Brands and materials are managed in the app itself, under **Settings**.
 
@@ -80,12 +73,11 @@ Use **Backup** at the bottom of the page now and then and keep the file somewher
 
 ## If something goes wrong
 
-- **"'compose' is not a docker command"** or **"unknown shorthand flag: 'd'"**: Compose Manager Plus isn't installed. See step 1.
-- **"no configuration file provided"**: run the `cd` line under Commands first.
-- **"container name is already in use"**: run `docker rm -f filament-tracker`, then `docker compose up -d`.
-- **"port is already allocated"**: change the port under Settings.
+- **"port is already allocated"**: change the port as shown under Settings.
+- **"Cannot connect to the Docker daemon"**: turn Docker on in Unraid under **Settings > Docker**.
 - **"denied"** or **"unauthorized"**: the package on GitHub is still private. Its owner can change
   that under **Packages > filament-tracker > Package settings > Change visibility > Public**.
+- **The page doesn't open**: run `docker logs filament-tracker` to see why.
 
 ## Keep it at home
 
@@ -93,10 +85,16 @@ There is no login, so anyone on your network can use it. Don't forward its port 
 
 ## Not using Unraid?
 
-Download `docker-compose.yml` into a folder and change the line under `volumes:` to
-`- ./data:/data`, which keeps your spools in a `data` folder beside it. On Linux, also set `PUID`
-and `PGID` to your own user's numbers (type `id` to see them). Then run `docker compose up -d` in
-that folder and open http://localhost:8484.
+With Docker installed and running, paste this single line into a terminal, then open
+http://localhost:8484:
+
+```
+docker run -d --name filament-tracker --init --restart always -p 8484:8484 -v filament-data:/data ghcr.io/b-obrien/filament-tracker:latest
+```
+
+To update, run `docker pull ghcr.io/b-obrien/filament-tracker:latest`, then
+`docker rm -f filament-tracker`, then the line above again. Your spools are kept in a Docker
+volume called `filament-data`.
 
 ## Optional: show it in Home Assistant
 
