@@ -36,8 +36,8 @@ the old container but not your spools, which the new one picks up:
   For a multi-colour print, add one line per spool.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the reading.
   The app subtracts the empty spool weight.
-- **Settings** is where you add, rename or remove brands. A brand you type while adding a spool
-  joins the list by itself.
+- **Settings** is where you add, rename or remove brands and materials. A new one you type while
+  adding a spool joins the list by itself.
 - **Undo** in the history puts the filament back.
 
 ## Commands
@@ -70,7 +70,7 @@ Save with Ctrl+O then Enter, and leave with Ctrl+X. Then run `docker compose up 
 | `CURRENCY` | The symbol shown before prices. Write a dollar sign as `$$` |
 | `"8484:8484"` | The port. Change only the first number, such as `"8485:8484"` |
 
-Brands are managed in the app itself, under **Settings**.
+Brands and materials are managed in the app itself, under **Settings**.
 
 ## Your data
 
