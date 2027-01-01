@@ -57,6 +57,8 @@ Paste the same block again whenever the app changes on GitHub. Your spools are k
   For a multi-colour print, add one line per spool.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the reading.
   The app subtracts the empty spool weight.
+- **Settings** is where you add, rename or remove brands. A brand you type while adding a spool
+  joins the list by itself.
 - **Undo** in the history puts the filament back.
 
 ## Commands

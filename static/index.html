@@ -49,6 +49,8 @@ input,select,textarea{width:100%;background:var(--card);border:1px solid var(--l
 .log .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--rim);flex:none}
 .log .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .log .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#settings{padding-bottom:48px}#settings>*{max-width:640px}#brandAdd input{flex-basis:160px}#settings h2{margin-top:28px}.intro{margin:0 0 16px}
+#brandAdd .err{flex-basis:100%;margin:0}
 footer{margin:36px 0 48px;color:var(--soft);font-size:.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#0009}
@@ -65,16 +67,23 @@ input[type=color]{padding:4px;height:42px}
 .err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
-@media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header button{flex:1}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
+@media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header{gap:8px}header button{flex:1 1 auto;padding:9px 8px;white-space:nowrap}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
 </style>
 </head>
 <body>
 <header>
   <h1>Filament Tracker</h1>
+  <button id="setBtn">Settings</button>
   <button id="addBtn">Add spool</button>
   <button id="printBtn" class="main">Log print</button>
 </header>
-<main>
+<main id="settings" hidden>
+  <h2>Brands</h2>
+  <p class="meta intro">These are suggested when you add a spool. Renaming a brand updates its spools and print history.</p>
+  <form id="brandAdd" class="tools" novalidate><input name="name" placeholder="New brand" aria-label="New brand" autocomplete="off"><button class="main">Add brand</button><p class="err wide" role="alert"></p></form>
+  <ul class="log" id="brandList"></ul>
+</main>
+<main id="home">
   <p class="totals" id="totals"></p>
   <div class="tools" id="tools">
     <input id="search" type="search" placeholder="Search brand, colour or location" aria-label="Search spools">
@@ -128,6 +137,13 @@ input[type=color]{padding:4px;height:42px}
   <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save weight</button></div>
 </form></dialog>
 
+<dialog id="brandDlg" aria-labelledby="brandTitle"><form id="brandForm" novalidate>
+  <h2 id="brandTitle">Rename brand</h2>
+  <label>Brand name<input name="name" autocomplete="off"></label>
+  <p class="err" role="alert"></p>
+  <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save name</button></div>
+</form></dialog>
+
 <datalist id="brands"></datalist><datalist id="materials"></datalist><datalist id="places"></datalist>
 <div id="toast" role="status" hidden></div>
 
@@ -135,7 +151,7 @@ input[type=color]{padding:4px;height:42px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const g = n => `${Math.round(n * 10) / 10} g`;
-let state = {spools: [], prints: [], low_grams: 150, currency: "$"}, editing = null, allPrints = false;
+let state = {spools: [], prints: [], brands: [], low_grams: 150, currency: "$"}, editing = null, allPrints = false;
 const money = n => state.currency + Number(n).toFixed(2);
 const label = s => `${s.brand} ${s.material} ${s.color_name}`;
 
@@ -188,7 +204,7 @@ function draw() {
   const worth = active.reduce((t, s) => t + s.price * s.remaining_g / s.full_g, 0);
   $("totals").innerHTML = active.length ? `<b>${kg.toFixed(2)} kg</b> on <b>${active.length}</b> ${active.length === 1 ? "spool" : "spools"}, worth <b>${esc(money(worth))}</b>${low.length ? `. <b class="low">${low.length} running low</b>` : ""}` : "";
   $("tools").hidden = !state.spools.length;
-  $("printBtn").disabled = !active.length; $("printBtn").hidden = !active.length;
+  $("printBtn").disabled = !active.length; showPage(); drawBrands();
 
   const kept = $("material").value, mats = [...new Set(state.spools.map(s => s.material))].sort();
   $("material").innerHTML = `<option value="">All materials</option>` + mats.map(m => `<option>${esc(m)}</option>`).join("");
@@ -209,9 +225,22 @@ function draw() {
     <div class="what">${esc(p.name)}<div class="meta">${esc(p.spool_label)}, ${esc(new Date(p.created).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}))}</div></div>
     <div class="num">${g(p.grams)}<div class="meta">${esc(money(p.cost))}</div></div>
     <button class="link" data-undo="${p.id}" aria-label="Undo ${esc(p.name)}">Undo</button></li>`).join("");
-  fill("brands", [...state.spools.map(s => s.brand), "Bambu Lab", "eSUN", "Polymaker", "Sunlu", "Overture", "Prusament"]);
+  fill("brands", state.brands.map(b => b.name));
   fill("materials", [...mats, "PLA", "PLA Matte", "PLA Silk", "PETG", "ABS", "ASA", "TPU", "PC", "PA", "PLA-CF", "PETG-CF", "Support"]);
   fill("places", [...state.spools.map(s => s.location), "AMS slot 1", "AMS slot 2", "AMS slot 3", "AMS slot 4", "External spool", "Shelf", "Dry box"]);
+}
+
+function drawBrands() {
+  $("brandList").hidden = !state.brands.length;
+  $("brandList").innerHTML = state.brands.map(b => `<li><div class="what">${esc(b.name)}<div class="meta">${b.spools ? `${b.spools} ${b.spools === 1 ? "spool" : "spools"}` : "No spools"}</div></div>
+    <button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`).join("");
+}
+// Settings has its own address (#settings), so the browser's Back button works.
+function showPage() {
+  const on = location.hash === "#settings";
+  $("settings").hidden = !on; $("home").hidden = on; $("addBtn").hidden = on;
+  $("setBtn").textContent = on ? "Back to spools" : "Settings";
+  $("printBtn").hidden = on || !state.spools.some(s => !s.finished);
 }
 
 function open(id) { const d = $(id); d.querySelector(".err").textContent = ""; d.showModal(); }
@@ -246,6 +275,25 @@ function onSave(formId, send, msg) {
 onSave("spoolForm", d => { d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved");
 onSave("weighForm", d => api("POST", `/api/spools/${editing}/weigh`, d), "Weight saved");
 onSave("printForm", d => api("POST", "/api/prints", {name: d.name, used: [...$("rows").children].map(r => ({spool_id: Number(r.querySelector("select").value), grams: r.querySelector("input").value}))}), "Print saved");
+
+onSave("brandForm", d => {
+  const other = state.brands.find(b => b.id !== editing && b.name.toLowerCase() === d.name.trim().toLowerCase());
+  if (other && !confirm(`${other.name} is already in the list. Combine the two brands? This can't be undone.`)) throw new Error("Choose a different name, or combine the two.");
+  return api("PUT", `/api/brands/${editing}`, {name: d.name, merge: !!other});
+}, "Brand renamed");
+$("brandAdd").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, err = form.querySelector(".err"); err.textContent = "";
+  try { await api("POST", "/api/brands", {name: form.elements.name.value}); form.reset(); await refresh(); toast("Brand added"); }
+  catch (x) { err.textContent = x.message; }
+};
+$("brandList").onclick = e => {
+  const {rename, drop} = e.target.dataset, b = state.brands.find(x => x.id === Number(rename || drop));
+  if (rename) { editing = b.id; $("brandForm").elements.name.value = b.name; open("brandDlg"); }
+  if (drop && (!b.spools || confirm(`Remove ${b.name} from the list? Spools that use it keep their brand.`))) run(() => api("DELETE", `/api/brands/${b.id}`), "Brand removed");
+};
+$("setBtn").onclick = () => location.hash = location.hash === "#settings" ? "" : "settings";
+window.onhashchange = showPage;
 
 // Keep "left" in step with "full" while adding a new, unopened spool.
 let lastFull = "";

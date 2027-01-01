@@ -34,7 +34,12 @@ CREATE TABLE IF NOT EXISTS prints (
   deducted_g REAL NOT NULL, cost REAL NOT NULL, created TEXT NOT NULL,
   spool_label TEXT NOT NULL, hex TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS brands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+);
 """
+STARTER_BRANDS = ["Bambu Lab", "eSUN", "Overture", "Polymaker", "Prusament", "Sunlu"]
 SPOOL_COLS = ["id", "brand", "material", "color_name", "hex", "full_g", "remaining_g",
               "empty_g", "price", "location", "notes", "finished", "weighed_after"]
 PRINT_COLS = ["id", "spool_id", "name", "grams", "deducted_g", "cost", "created",
@@ -104,6 +109,23 @@ def find_spool(db, spool_id):
     return row
 
 
+def list_brand(db, name):
+    """Add a brand to the list if it's new, and return it spelled the way the list has it."""
+    db.execute("INSERT OR IGNORE INTO brands (name) VALUES (?)", (name,))
+    return db.execute("SELECT name FROM brands WHERE name=?", (name,)).fetchone()[0]
+
+
+def set_up_database():
+    with closing(connect()) as db, db:
+        db.executescript(SCHEMA)
+        if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+            # First run with a brand list: start with what the spools already use.
+            used = [r[0] for r in db.execute("SELECT DISTINCT brand FROM spools ORDER BY id")]
+            for name in used + STARTER_BRANDS:
+                list_brand(db, name)
+            db.execute("PRAGMA user_version=1")
+
+
 def last_print_id(db):
     return db.execute("SELECT COALESCE(MAX(id),0) FROM prints").fetchone()[0]
 
@@ -114,6 +136,9 @@ def get_state(db, _id, _data):
     return {
         "spools": [dict(r) for r in db.execute("SELECT * FROM spools ORDER BY id DESC")],
         "prints": [dict(r) for r in db.execute("SELECT * FROM prints ORDER BY id DESC")],
+        "brands": [dict(r) for r in db.execute(
+            "SELECT id, name, (SELECT COUNT(*) FROM spools WHERE brand=name COLLATE NOCASE)"
+            " AS spools FROM brands ORDER BY name")],
         "low_grams": LOW_GRAMS, "currency": CURRENCY,
     }
 
@@ -132,6 +157,7 @@ def get_summary(db, _id, _data):
 
 def add_spool(db, _id, data):
     s = read_spool(data)
+    s["brand"] = list_brand(db, s["brand"])
     s["weighed_after"] = last_print_id(db)
     cur = db.execute(f"INSERT INTO spools ({','.join(s)}) VALUES ({','.join('?' * len(s))})",
                      list(s.values()))
@@ -141,6 +167,8 @@ def add_spool(db, _id, data):
 def edit_spool(db, spool_id, data):
     old = find_spool(db, spool_id)
     s = read_spool(data)
+    if s["brand"] != old["brand"]:
+        s["brand"] = list_brand(db, s["brand"])
     if s["remaining_g"] != old["remaining_g"]:
         s["weighed_after"] = last_print_id(db)
     db.execute(f"UPDATE spools SET {','.join(k + '=?' for k in s)} WHERE id=?",
@@ -209,9 +237,54 @@ def delete_print(db, print_id, _data):
     return {}
 
 
+def find_brand(db, brand_id):
+    row = db.execute("SELECT * FROM brands WHERE id=?", (brand_id,)).fetchone()
+    if not row:
+        raise Problem("That brand is no longer in the list.", 404)
+    return row
+
+
+def add_brand(db, _id, data):
+    name = text(data, "name", "Brand name", True)
+    if db.execute("SELECT 1 FROM brands WHERE name=?", (name,)).fetchone():
+        raise Problem(f"{name} is already in the list.")
+    list_brand(db, name)
+    return {}
+
+
+def rename_brand(db, brand_id, data):
+    """Rename a brand everywhere. With merge set, it joins a brand that already exists."""
+    old = find_brand(db, brand_id)["name"]
+    name = text(data, "name", "Brand name", True)
+    other = db.execute("SELECT * FROM brands WHERE name=? AND id<>?", (name, brand_id)).fetchone()
+    if other and not data.get("merge"):
+        raise Problem(f'{other["name"]} is already in the list.', 409)
+    if other:
+        name = other["name"]
+        db.execute("DELETE FROM brands WHERE id=?", (brand_id,))
+    else:
+        db.execute("UPDATE brands SET name=? WHERE id=?", (name, brand_id))
+    for spool in db.execute("SELECT id, brand FROM spools WHERE brand=? COLLATE NOCASE",
+                            (old,)).fetchall():
+        start = spool["brand"] + " "
+        db.execute("UPDATE prints SET spool_label=? || substr(spool_label,?)"
+                   " WHERE spool_id=? AND substr(spool_label,1,?)=?",
+                   (name + " ", len(start) + 1, spool["id"], len(start), start))
+        db.execute("UPDATE spools SET brand=? WHERE id=?", (name, spool["id"]))
+    return {}
+
+
+def delete_brand(db, brand_id, _data):
+    """Takes the brand off the list only; spools that use it keep their brand."""
+    find_brand(db, brand_id)
+    db.execute("DELETE FROM brands WHERE id=?", (brand_id,))
+    return {}
+
+
 def get_backup(db, _id, _data):
     state = get_state(db, None, None)
-    return {"filament_tracker_backup": 1, "spools": state["spools"], "prints": state["prints"]}
+    return {"filament_tracker_backup": 1, "spools": state["spools"], "prints": state["prints"],
+            "brands": [b["name"] for b in state["brands"]]}
 
 
 def restore_backup(db, _id, data):
@@ -229,6 +302,13 @@ def restore_backup(db, _id, data):
                         number(row, key, key, high=1e12)
                 db.execute(f"INSERT INTO {table} ({','.join(cols)})"
                            f" VALUES ({','.join('?' * len(cols))})", [row[c] for c in cols])
+        if "brands" in data:
+            db.execute("DELETE FROM brands")
+            for name in data["brands"]:
+                list_brand(db, text({"name": name}, "name", "Brand name", True))
+        else:  # a backup from before the brand list existed
+            for row in data["spools"]:
+                list_brand(db, row["brand"])
     except (KeyError, TypeError, AttributeError, sqlite3.Error, Problem):
         raise Problem("That backup file is damaged, so nothing was changed.") from None
     return {}
@@ -246,6 +326,9 @@ ROUTES = [
     ("DELETE", r"/api/spools/(\d+)", delete_spool),
     ("POST", r"/api/prints", add_print),
     ("DELETE", r"/api/prints/(\d+)", delete_print),
+    ("POST", r"/api/brands", add_brand),
+    ("PUT", r"/api/brands/(\d+)", rename_brand),
+    ("DELETE", r"/api/brands/(\d+)", delete_brand),
 ]
 
 
@@ -316,7 +399,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with closing(connect()) as database:
-        database.executescript(SCHEMA)
+    set_up_database()
     print(f"Filament Tracker is running on port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
