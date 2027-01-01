@@ -36,8 +36,8 @@ download fails, the version you're running is left alone.
   For a multi-colour print, add one line per spool.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the reading.
   The app subtracts the empty spool weight.
-- **Settings** is where you add, rename or remove brands and materials. A new one you type while
-  adding a spool joins the list by itself.
+- **Settings** is where you add, rename or remove brands, materials and locations. A new one you
+  type while adding a spool joins the list by itself.
 - **Undo** in the history puts the filament back.
 
 ## Commands
@@ -63,7 +63,7 @@ block so you use the same settings next time you update.
 | `CURRENCY='$'` | The symbol shown before prices |
 | `-p 8484:8484` | The port. Change only the first number, such as `-p 8485:8484` |
 
-Brands and materials are managed in the app itself, under **Settings**.
+Brands, materials and locations are managed in the app itself, under **Settings**.
 
 ## Your data
 

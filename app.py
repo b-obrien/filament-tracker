@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS materials (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE
 );
+CREATE TABLE IF NOT EXISTS locations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+);
 """
 # The lists managed under Settings: table name -> (spool column, wording, starting entries)
 LISTS = {
@@ -50,6 +54,9 @@ LISTS = {
     "materials": ("material", "Material",
                   ["PLA", "PLA Matte", "PLA Silk", "PETG", "ABS", "ASA", "TPU", "PC", "PA",
                    "PLA-CF", "PETG-CF", "Support"]),
+    "locations": ("location", "Location",
+                  ["AMS slot 1", "AMS slot 2", "AMS slot 3", "AMS slot 4", "External spool",
+                   "Shelf", "Dry box"]),
 }
 SPOOL_COLS = ["id", "brand", "material", "color_name", "hex", "full_g", "remaining_g",
               "empty_g", "price", "location", "notes", "finished", "weighed_after"]
@@ -122,6 +129,8 @@ def find_spool(db, spool_id):
 
 def list_name(db, table, name):
     """Add a name to a list if it's new, and return it spelled the way the list has it."""
+    if not name:  # a spool doesn't have to have a location
+        return ""
     db.execute(f"INSERT OR IGNORE INTO {table} (name) VALUES (?)", (name,))
     return db.execute(f"SELECT name FROM {table} WHERE name=?", (name,)).fetchone()[0]
 
@@ -353,6 +362,7 @@ ROUTES = [
     ("DELETE", r"/api/prints/(\d+)", delete_print),
     *list_actions("brands"),
     *list_actions("materials"),
+    *list_actions("locations"),
 ]
 
 

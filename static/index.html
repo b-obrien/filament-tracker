@@ -49,7 +49,7 @@ input,select,textarea{width:100%;background:var(--card);border:1px solid var(--l
 .log .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--rim);flex:none}
 .log .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .log .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-#settings{padding-bottom:48px}.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px 32px;align-items:start}.lists h2{margin-top:12px!important}.lists input{flex-basis:160px}#settings h2{margin-top:28px}.intro{margin:18px 0 8px}
+#settings{padding-bottom:48px}.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;align-items:start}.lists h2{margin-top:12px!important}.lists input{flex-basis:140px}#settings h2{margin-top:28px}.intro{margin:18px 0 8px}
 .lists .err{flex-basis:100%;margin:0}
 footer{margin:36px 0 48px;color:var(--soft);font-size:.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:calc(100dvh - 24px);overflow:auto}
@@ -78,7 +78,7 @@ input[type=color]{padding:4px;height:42px}
   <button id="printBtn" class="main">Log print</button>
 </header>
 <main id="settings" hidden>
-  <p class="meta intro">These are suggested when you add a spool. Renaming one updates its spools and print history.</p>
+  <p class="meta intro">These are suggested when you add a spool. Renaming one updates every spool that uses it.</p>
   <div class="lists">
   <section data-list="brands">
     <h2>Brands</h2>
@@ -88,6 +88,11 @@ input[type=color]{padding:4px;height:42px}
   <section data-list="materials">
     <h2>Materials</h2>
     <form class="tools" novalidate><input name="name" placeholder="New material" aria-label="New material" autocomplete="off"><button class="main">Add material</button><p class="err" role="alert"></p></form>
+    <ul class="log"></ul>
+  </section>
+  <section data-list="locations">
+    <h2>Locations</h2>
+    <form class="tools" novalidate><input name="name" placeholder="New location" aria-label="New location" autocomplete="off"><button class="main">Add location</button><p class="err" role="alert"></p></form>
     <ul class="log"></ul>
   </section>
   </div>
@@ -160,7 +165,7 @@ input[type=color]{padding:4px;height:42px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const g = n => `${Math.round(n * 10) / 10} g`;
-let state = {spools: [], prints: [], brands: [], materials: [], low_grams: 150, currency: "$"}, editing = null, allPrints = false;
+let state = {spools: [], prints: [], brands: [], materials: [], locations: [], low_grams: 150, currency: "$"}, editing = null, allPrints = false;
 const money = n => state.currency + Number(n).toFixed(2);
 const label = s => `${s.brand} ${s.material} ${s.color_name}`;
 
@@ -236,11 +241,11 @@ function draw() {
     <button class="link" data-undo="${p.id}" aria-label="Undo ${esc(p.name)}">Undo</button></li>`).join("");
   fill("brands", state.brands.map(b => b.name));
   fill("materials", state.materials.map(m => m.name));
-  fill("places", [...state.spools.map(s => s.location), "AMS slot 1", "AMS slot 2", "AMS slot 3", "AMS slot 4", "External spool", "Shelf", "Dry box"]);
+  fill("places", state.locations.map(l => l.name));
 }
 
-// Brands and materials work the same way on the Settings page.
-const WORD = {brands: "brand", materials: "material"};
+// Brands, materials and locations work the same way on the Settings page.
+const WORD = {brands: "brand", materials: "material", locations: "location"};
 const cap = w => w[0].toUpperCase() + w.slice(1);
 function drawLists() {
   for (const box of document.querySelectorAll("[data-list]")) {
