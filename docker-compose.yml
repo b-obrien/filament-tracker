@@ -1,0 +1,16 @@
+services:
+  filament-tracker:
+    build: .
+    container_name: filament-tracker
+    init: true
+    restart: unless-stopped        # starts again after a reboot
+    ports:
+      - "8484:8484"                # change the FIRST number if 8484 is taken
+    environment:
+      LOW_GRAMS: "150"             # warn when a spool has this much left
+      CURRENCY: "$$"               # shows as $ (Docker needs it doubled)
+    volumes:
+      - filament-data:/data        # your data lives here, separate from the app
+
+volumes:
+  filament-data:

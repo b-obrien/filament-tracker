@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filament Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23178a72' stroke-width='9'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#eceff0;--card:#fbfcfc;--ink:#182225;--soft:#566469;--line:#ccd4d6;--rim:#aab5b8;--act:#126b59;--act-ink:#fff;--warn:#a13d0b;--warn-bg:#fbe6d8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#12181a;--card:#1c2427;--ink:#e6eced;--soft:#9dabb0;--line:#344045;--rim:#5a696e;--act:#56c7ab;--act-ink:#08251e;--warn:#ffb084;--warn-bg:#44271a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header{max-width:1120px;margin:auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-top:26px}
+h1{font-size:1.5rem;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap}
+h2{font-size:1.15rem;margin:40px 0 12px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--soft)}
+button.main{background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:600}
+button.link{border:0;background:none;padding:6px 8px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+button.link:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.totals{margin:14px 0 22px;color:var(--soft);font-variant-numeric:tabular-nums}
+.totals b{color:var(--ink)}
+.low{color:var(--warn)!important}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.tools input{flex:1 1 220px}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:42px}
+.tools select{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.spool{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.top{display:flex;gap:16px;align-items:center}
+.top svg{width:104px;height:104px;flex:none}
+.top div{min-width:0;overflow-wrap:anywhere}
+.name{font-weight:650;font-size:1.05rem;line-height:1.25}
+.meta{color:var(--soft);font-size:.9rem}
+.left{font-size:1.5rem;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
+.left small{font-size:.875rem;font-weight:400;color:var(--soft);letter-spacing:0}
+.tag{display:inline-block;background:var(--warn-bg);color:var(--warn);font-size:.82rem;font-weight:600;border-radius:5px;padding:1px 7px}
+.note{font-size:.9rem;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;align-items:center;font-size:.9rem}
+.acts button:not(.link){padding:7px 12px}.acts .link{padding:6px 4px}
+.empty{border:1px dashed var(--rim);border-radius:12px;padding:36px 20px;text-align:center;color:var(--soft)}
+.empty p{margin:0 0 14px}
+.log{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.log li{display:flex;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--rim);flex:none}
+.log .what{flex:1;min-width:0;overflow-wrap:anywhere}
+.log .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin:36px 0 48px;color:var(--soft);font-size:.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 16px}
+label{display:block;font-size:.9rem;font-weight:600}
+label input,label select,label textarea{margin-top:4px;font-weight:400;font-size:1rem}
+.hint{font-weight:400;color:var(--soft);font-size:.85rem}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wide{grid-column:1/-1}
+input[type=color]{padding:4px;height:42px}
+.row{display:grid;grid-template-columns:1fr 100px auto;gap:8px;align-items:end;margin-bottom:10px}
+.end{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.err{color:var(--warn);margin:14px 0 0;font-weight:600}
+.err:empty{display:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
+[hidden]{display:none!important}
+@media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header button{flex:1}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Filament Tracker</h1>
+  <button id="addBtn">Add spool</button>
+  <button id="printBtn" class="main">Log print</button>
+</header>
+<main>
+  <p class="totals" id="totals"></p>
+  <div class="tools" id="tools">
+    <input id="search" type="search" placeholder="Search brand, colour or location" aria-label="Search spools">
+    <select id="material" aria-label="Material"></select>
+    <select id="sort" aria-label="Sort by">
+      <option value="new">Newest first</option><option value="low">Least left first</option><option value="loc">By location</option>
+    </select>
+    <select id="show" aria-label="Which spools"><option value="0">In use</option><option value="1">Finished</option></select>
+  </div>
+  <div id="spools"></div>
+  <section id="history" hidden><h2>Print history</h2><ul class="log" id="log"></ul><button class="link" id="more">Show all prints</button></section>
+  <footer>
+    <button class="link" id="backup">Backup</button><button class="link" id="restore">Restore</button>
+    <input type="file" id="file" accept=".json" hidden aria-label="Backup file">
+  </footer>
+</main>
+
+<dialog id="spoolDlg" aria-labelledby="spoolTitle"><form id="spoolForm" novalidate>
+  <h2 id="spoolTitle"></h2>
+  <div class="form">
+    <label>Brand<input name="brand" list="brands" autocomplete="off"></label>
+    <label>Material<input name="material" list="materials" autocomplete="off"></label>
+    <label>Colour name<input name="color_name" autocomplete="off"></label>
+    <label>Colour<input name="hex" type="color"></label>
+    <label>Filament when full (g)<input name="full_g" type="number" inputmode="decimal" step="any"></label>
+    <label>Filament left (g)<input name="remaining_g" type="number" inputmode="decimal" step="any"></label>
+    <label>Price<input name="price" type="number" inputmode="decimal" step="any"></label>
+    <label>Location<input name="location" list="places" autocomplete="off"></label>
+    <label class="wide">Empty spool weight (g)<input name="empty_g" type="number" inputmode="decimal" step="any"><span class="hint">Only used by Weigh. 250 is a starting guess; weigh an empty spool of this brand to be exact.</span></label>
+    <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
+  </div>
+  <p class="err" role="alert"></p>
+  <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save spool</button></div>
+</form></dialog>
+
+<dialog id="printDlg" aria-labelledby="printTitle"><form id="printForm" novalidate>
+  <h2 id="printTitle">Log print</h2>
+  <label style="margin-bottom:14px">Print name<input name="name" autocomplete="off"></label>
+  <div id="rows"></div>
+  <button type="button" class="link" id="addRow">Add another filament</button>
+  <p class="hint" style="margin:6px 0 0">Your slicer shows the grams per filament after slicing.</p>
+  <p class="err" role="alert"></p>
+  <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save print</button></div>
+</form></dialog>
+
+<dialog id="weighDlg" aria-labelledby="weighTitle"><form id="weighForm" novalidate>
+  <h2 id="weighTitle">Weigh spool</h2>
+  <label>Scale reading, filament and spool together (g)<input name="scale_g" type="number" inputmode="decimal" step="any"></label>
+  <p class="hint" id="weighHint"></p>
+  <p class="err" role="alert"></p>
+  <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save weight</button></div>
+</form></dialog>
+
+<datalist id="brands"></datalist><datalist id="materials"></datalist><datalist id="places"></datalist>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const g = n => `${Math.round(n * 10) / 10} g`;
+let state = {spools: [], prints: [], low_grams: 150, currency: "$"}, editing = null, allPrints = false;
+const money = n => state.currency + Number(n).toFixed(2);
+const label = s => `${s.brand} ${s.material} ${s.color_name}`;
+
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, {method, headers: {"Content-Type": "application/json"}, body: method === "GET" ? undefined : JSON.stringify(body || {})});
+  } catch { throw new Error("Can't reach the tracker. Check that Docker is running."); }
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+  return out;
+}
+let toastTimer;
+function toast(msg) {
+  $("toast").textContent = msg; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 4000);
+}
+async function refresh() { state = await api("GET", "/api/state"); draw(); }
+async function run(job, msg) {
+  try { await job(); await refresh(); if (msg) toast(msg); } catch (e) { toast(e.message); }
+}
+
+// Side view of a spool: the wound filament shrinks as it is used.
+function spoolSvg(s) {
+  const hub = 17, full = 44, part = Math.min(1, s.remaining_g / s.full_g);
+  const r = Math.sqrt(hub * hub + part * (full * full - hub * hub));
+  let rings = "";
+  for (let x = hub + 5; x < r - 1; x += 5) rings += `<circle cx="52" cy="52" r="${x}" fill="none" stroke="#808080" stroke-opacity=".35"/>`;
+  return `<svg viewBox="0 0 104 104" role="img" aria-label="${Math.round(part * 100)}% left">
+    <circle cx="52" cy="52" r="49" fill="none" stroke="var(--rim)" stroke-width="3"/>
+    ${part > 0 ? `<circle cx="52" cy="52" r="${r}" fill="${esc(s.hex)}" stroke="var(--rim)"/>` : ""}${rings}
+    <circle cx="52" cy="52" r="${hub}" fill="var(--card)" stroke="var(--rim)" stroke-width="3"/></svg>`;
+}
+function card(s) {
+  const low = !s.finished && s.remaining_g <= state.low_grams;
+  return `<article class="spool"><div class="top">${spoolSvg(s)}<div>
+    <div class="name">${esc(s.color_name)}</div><div class="meta">${esc(s.brand)} ${esc(s.material)}</div>
+    <div class="left">${g(s.remaining_g)} <small>of ${g(s.full_g)}</small></div>
+    ${s.location ? `<div class="meta">${esc(s.location)}</div>` : ""}${low ? `<span class="tag">Running low</span>` : ""}</div></div>
+    ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
+    <div class="acts" data-id="${s.id}">${s.finished
+      ? `<button data-do="reopen">Use again</button><button class="link" data-do="remove">Delete</button>`
+      : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button><button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}</div></article>`;
+}
+function fill(id, values) { $(id).innerHTML = [...new Set(values)].filter(Boolean).map(v => `<option value="${esc(v)}">`).join(""); }
+
+function draw() {
+  const active = state.spools.filter(s => !s.finished), low = active.filter(s => s.remaining_g <= state.low_grams);
+  const kg = active.reduce((t, s) => t + s.remaining_g, 0) / 1000;
+  const worth = active.reduce((t, s) => t + s.price * s.remaining_g / s.full_g, 0);
+  $("totals").innerHTML = active.length ? `<b>${kg.toFixed(2)} kg</b> on <b>${active.length}</b> ${active.length === 1 ? "spool" : "spools"}, worth <b>${esc(money(worth))}</b>${low.length ? `. <b class="low">${low.length} running low</b>` : ""}` : "";
+  $("tools").hidden = !state.spools.length;
+  $("printBtn").disabled = !active.length; $("printBtn").hidden = !active.length;
+
+  const kept = $("material").value, mats = [...new Set(state.spools.map(s => s.material))].sort();
+  $("material").innerHTML = `<option value="">All materials</option>` + mats.map(m => `<option>${esc(m)}</option>`).join("");
+  if (mats.includes(kept)) $("material").value = kept;
+  const words = $("search").value.toLowerCase().split(/\s+/), mat = $("material").value, fin = Number($("show").value);
+  const list = state.spools.filter(s => s.finished === fin && (!mat || s.material === mat) &&
+    words.every(w => `${label(s)} ${s.location} ${s.notes}`.toLowerCase().includes(w)));
+  if ($("sort").value === "low") list.sort((a, b) => a.remaining_g - b.remaining_g);
+  if ($("sort").value === "loc") list.sort((a, b) => (a.location || "\uffff").localeCompare(b.location || "\uffff", undefined, {numeric: true}));
+  $("spools").innerHTML = list.length ? `<div class="grid">${list.map(card).join("")}</div>`
+    : state.spools.length ? `<div class="empty">No spools match.</div>`
+    : `<div class="empty"><p>Add your first spool to start tracking.</p><button class="main" id="firstBtn">Add spool</button></div>`;
+  if ($("firstBtn")) $("firstBtn").onclick = () => openSpool();
+
+  const prints = allPrints ? state.prints : state.prints.slice(0, 15);
+  $("history").hidden = !state.prints.length; $("more").hidden = allPrints || state.prints.length <= 15;
+  $("log").innerHTML = prints.map(p => `<li><span class="dot" style="background:${esc(p.hex)}"></span>
+    <div class="what">${esc(p.name)}<div class="meta">${esc(p.spool_label)}, ${esc(new Date(p.created).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}))}</div></div>
+    <div class="num">${g(p.grams)}<div class="meta">${esc(money(p.cost))}</div></div>
+    <button class="link" data-undo="${p.id}" aria-label="Undo ${esc(p.name)}">Undo</button></li>`).join("");
+  fill("brands", [...state.spools.map(s => s.brand), "Bambu Lab", "eSUN", "Polymaker", "Sunlu", "Overture", "Prusament"]);
+  fill("materials", [...mats, "PLA", "PLA Matte", "PLA Silk", "PETG", "ABS", "ASA", "TPU", "PC", "PA", "PLA-CF", "PETG-CF", "Support"]);
+  fill("places", [...state.spools.map(s => s.location), "AMS slot 1", "AMS slot 2", "AMS slot 3", "AMS slot 4", "External spool", "Shelf", "Dry box"]);
+}
+
+function open(id) { const d = $(id); d.querySelector(".err").textContent = ""; d.showModal(); }
+function openSpool(s, copy) {
+  editing = s && !copy ? s.id : null;
+  const v = s ? {...s, ...(copy ? {remaining_g: s.full_g, location: ""} : {})}
+    : {brand: "", material: "PLA", color_name: "", hex: "#178a72", full_g: 1000, remaining_g: 1000, empty_g: 250, price: "", location: "", notes: ""};
+  $("spoolTitle").textContent = editing ? "Edit spool" : "Add spool";
+  for (const el of $("spoolForm").elements) if (el.name) el.value = v[el.name];
+  open("spoolDlg");
+}
+function addRow(id) {
+  const div = document.createElement("div"); div.className = "row";
+  div.innerHTML = `<label>Spool<select>${state.spools.filter(s => !s.finished).map(s => `<option value="${s.id}">${esc(label(s))} (${g(s.remaining_g)}${s.location ? ", " + esc(s.location) : ""})</option>`).join("")}</select></label>
+    <label>Grams<input type="number" inputmode="decimal" step="any"></label><button type="button" aria-label="Remove this filament">&times;</button>`;
+  if (id) div.querySelector("select").value = id;
+  div.querySelector("button").onclick = () => { if ($("rows").children.length > 1) div.remove(); };
+  $("rows").append(div);
+}
+function openPrint(id) { $("printForm").reset(); $("rows").innerHTML = ""; addRow(id); open("printDlg"); }
+
+function onSave(formId, send, msg) {
+  const form = $(formId);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const btn = form.querySelector(".end .main"); btn.disabled = true;
+    try { await send(Object.fromEntries(new FormData(form))); form.closest("dialog").close(); await refresh(); toast(msg); }
+    catch (err) { form.querySelector(".err").textContent = err.message; }
+    finally { btn.disabled = false; }
+  };
+}
+onSave("spoolForm", d => { d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved");
+onSave("weighForm", d => api("POST", `/api/spools/${editing}/weigh`, d), "Weight saved");
+onSave("printForm", d => api("POST", "/api/prints", {name: d.name, used: [...$("rows").children].map(r => ({spool_id: Number(r.querySelector("select").value), grams: r.querySelector("input").value}))}), "Print saved");
+
+// Keep "left" in step with "full" while adding a new, unopened spool.
+let lastFull = "";
+$("spoolForm").full_g.onfocus = e => lastFull = e.target.value;
+$("spoolForm").full_g.oninput = e => { const r = $("spoolForm").remaining_g; if (!editing && r.value === lastFull) r.value = e.target.value; lastFull = e.target.value; };
+
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$("addBtn").onclick = () => openSpool(); $("printBtn").onclick = () => openPrint(); $("addRow").onclick = () => addRow();
+for (const id of ["search", "material", "sort", "show"]) $(id).oninput = draw;
+$("more").onclick = () => { allPrints = true; draw(); };
+$("spools").onclick = e => {
+  const act = e.target.dataset.do; if (!act) return;
+  const s = state.spools.find(x => x.id === Number(e.target.parentElement.dataset.id));
+  if (act === "print") openPrint(s.id);
+  if (act === "edit") openSpool(s);
+  if (act === "copy") openSpool(s, true);
+  if (act === "weigh") { editing = s.id; $("weighForm").reset(); $("weighHint").textContent = `${label(s)}. The empty spool weight of ${g(s.empty_g)} is subtracted for you.`; open("weighDlg"); }
+  if (act === "finish") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: true}), "Moved to Finished");
+  if (act === "reopen") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: false}), "Back in use");
+  if (act === "remove" && confirm(`Delete ${label(s)}? Its print history is kept. This can't be undone.`)) run(() => api("DELETE", `/api/spools/${s.id}`), "Spool deleted");
+};
+$("log").onclick = e => { const id = e.target.dataset.undo; if (id) run(() => api("DELETE", `/api/prints/${id}`), "Print removed"); };
+$("backup").onclick = () => location.href = "/api/backup";
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const body = await f.text(); e.target.value = "";
+  if (!confirm("Replace everything in the tracker with this backup?")) return;
+  let data; try { data = JSON.parse(body); } catch { return toast("That file isn't a Filament Tracker backup."); }
+  run(() => api("POST", "/api/restore", data), "Backup restored");
+};
+refresh().catch(e => toast(e.message));
+</script>
+</body>
+</html>

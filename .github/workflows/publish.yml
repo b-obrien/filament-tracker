@@ -1,0 +1,30 @@
+# Each time files change on GitHub, this packages the app, checks that it starts,
+# and publishes it so a server can download it with "docker pull".
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, check and publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Image names must be lowercase, whatever the GitHub username looks like
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/filament-tracker"
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:latest" .
+          docker run -d --name check -p 8484:8484 "$IMAGE:latest"
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8484/api/summary || { docker logs check; exit 1; }
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:latest"
