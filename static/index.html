@@ -176,7 +176,7 @@ input[type=color]{padding:4px;height:42px}
 <dialog id="qrDlg" aria-labelledby="qrTitle">
   <h2 id="qrTitle">QR label</h2>
   <div id="qrView"></div>
-  <p class="hint">Stick this on the spool. Scanning it with a phone on your Wi-Fi opens this spool.</p>
+  <p class="hint">Stick this on the spool. Scanning it with a phone on your Wi-Fi opens the Weigh box for this spool.</p>
   <p class="err" role="alert"></p>
   <div class="end"><button type="button" data-close>Close</button><button type="button" id="qrSave">Save image</button><button type="button" class="main" id="qrPrint">Print label</button></div>
 </dialog>
@@ -304,6 +304,17 @@ function openSpool(s, copy) {
   for (const el of $("spoolForm").elements) if (el.name) el.value = v[el.name];
   open("spoolDlg");
 }
+function openWeigh(s) {
+  editing = s.id; $("weighForm").reset(); $("weighHint").textContent = `${label(s)}. The empty spool weight of ${g(s.empty_g)} is subtracted for you.`; open("weighDlg");
+}
+// Scanning a label goes straight to the Weigh box for that spool.
+function arrive() {
+  const s = state.spools.find(x => x.id === scanned());
+  if (!s || s.finished) return;
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  openWeigh(s);
+}
+
 // ---------- QR labels ----------
 let qrSpool = null;
 function qrFor(s) {
@@ -388,7 +399,7 @@ for (const box of document.querySelectorAll("[data-list]")) {
   };
 }
 $("setBtn").onclick = () => location.hash = location.hash === "#settings" ? "" : "settings";
-window.onhashchange = draw;
+window.onhashchange = () => { draw(); if (scanned()) refresh().then(arrive, e => toast(e.message)); };
 $("allBtn").onclick = () => location.hash = "";
 $("labels").onclick = () => printLabels(state.spools.filter(s => !s.finished));
 $("qrPrint").onclick = () => printLabels([qrSpool]);
@@ -410,7 +421,7 @@ $("spools").onclick = e => {
   if (act === "qr") openQr(s);
   if (act === "edit") openSpool(s);
   if (act === "copy") openSpool(s, true);
-  if (act === "weigh") { editing = s.id; $("weighForm").reset(); $("weighHint").textContent = `${label(s)}. The empty spool weight of ${g(s.empty_g)} is subtracted for you.`; open("weighDlg"); }
+  if (act === "weigh") openWeigh(s);
   if (act === "finish") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: true}), "Moved to Finished");
   if (act === "reopen") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: false}), "Back in use");
   if (act === "remove" && confirm(`Delete ${label(s)}? Its print history is kept. This can't be undone.`)) run(() => api("DELETE", `/api/spools/${s.id}`), "Spool deleted");
@@ -425,7 +436,7 @@ $("file").onchange = async e => {
   let data; try { data = JSON.parse(body); } catch { return toast("That file isn't a Filament Tracker backup."); }
   run(() => api("POST", "/api/restore", data), "Backup restored");
 };
-refresh().catch(e => toast(e.message));
+refresh().then(arrive).catch(e => toast(e.message));
 </script>
 </body>
 </html>
