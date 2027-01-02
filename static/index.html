@@ -68,11 +68,10 @@ input[type=color]{padding:4px;height:42px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
 .qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
-#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.log li:has(.types){flex-wrap:wrap}
-.fold{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
-.arrow{width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 2px}[aria-expanded=true] .arrow{transform:rotate(45deg)}
-.types{flex:0 0 100%;padding:4px 0 8px 22px}.sub{font-size:.9rem;font-weight:600}.type{display:flex;align-items:center;gap:8px;padding:6px 0}
-.types form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.types form input:first-child{flex:1 0 100%}.types form input+input{flex:1 1 120px;width:auto;min-width:0}.types .err{flex-basis:100%;margin:0}
+#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.fold{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
+.arrow{width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 2px}
+#brandTitle{margin-bottom:12px}.types .log{margin-bottom:18px}.sub{font-size:.9rem;font-weight:600}
+.types form{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.types form input{flex:1 1 180px;width:auto;min-width:0}.types .err{flex-basis:100%;margin:0}
 #weighForm label+label,#typeForm label+label{margin-top:14px}
 .sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
 .one{margin:18px 0 16px}
@@ -177,6 +176,12 @@ input[type=color]{padding:4px;height:42px}
   <p class="err" role="alert"></p>
   <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save weight</button></div>
 </form></dialog>
+
+<dialog id="brandDlg" aria-labelledby="brandTitle">
+  <h2 id="brandTitle"></h2>
+  <div id="brandTypes"></div>
+  <div class="end"><button type="button" data-close>Close</button></div>
+</dialog>
 
 <dialog id="typeDlg" aria-labelledby="typeTitle"><form id="typeForm" novalidate>
   <h2 id="typeTitle">Edit spool type</h2>
@@ -300,25 +305,34 @@ function draw() {
 // Brands, materials and locations work the same way on the Settings page.
 const WORD = {brands: "brand", materials: "material", locations: "location"};
 const cap = w => w[0].toUpperCase() + w.slice(1);
-let openBrand = null; // the brand whose spool types are showing
+let openBrand = null; // the brand whose spool types are open in the pop-up box
 const typesOf = brand => state.spool_types.filter(t => t.brand.toLowerCase() === brand.trim().toLowerCase());
 function typePanel(b, types) {
-  return `<div class="types"><div class="sub">Spool types</div>${types.map(t => `<div class="type"><div class="what">${esc(t.name)}<div class="meta">${g(t.empty_g)} empty</div></div>
-      <button class="link" data-type-edit="${t.id}" aria-label="Edit ${esc(b.name)} ${esc(t.name)}">Edit</button><button class="link" data-type-drop="${t.id}" aria-label="Remove ${esc(b.name)} ${esc(t.name)}">Remove</button></div>`).join("")}
-    <form novalidate data-brand="${esc(b.name)}"><input name="name" placeholder="New type, such as Cardboard" aria-label="New spool type" autocomplete="off"><input name="empty_g" type="number" inputmode="decimal" step="any" placeholder="Empty weight (g)" aria-label="Empty weight in grams"><button>Add type</button><p class="err" role="alert"></p></form></div>`;
+  const rows = types.map(t => `<li><div class="what">${esc(t.name)}<div class="meta">${t.spools ? `${t.spools} ${t.spools === 1 ? "spool" : "spools"}` : "No spools"}</div></div><div class="num">${g(t.empty_g)}</div>
+      <button class="link" data-type-edit="${t.id}" aria-label="Edit ${esc(b.name)} ${esc(t.name)}">Edit</button><button class="link" data-type-drop="${t.id}" aria-label="Remove ${esc(b.name)} ${esc(t.name)}">Remove</button></li>`).join("");
+  return `<div class="types">${rows ? `<ul class="log">${rows}</ul>` : `<p class="meta">No spool types yet. Add one to save what its empty spool weighs.</p>`}
+    <div class="sub">Add a spool type</div>
+    <form novalidate data-brand="${esc(b.name)}"><input name="name" placeholder="Such as Cardboard" aria-label="New spool type" autocomplete="off"><input name="empty_g" type="number" inputmode="decimal" step="any" placeholder="Empty weight (g)" aria-label="Empty weight in grams"><button class="main">Add type</button><p class="err" role="alert"></p></form></div>`;
+}
+function drawTypes() {
+  const b = state.brands.find(x => x.id === openBrand);
+  if (!b) return $("brandDlg").close();
+  $("brandTitle").textContent = `${b.name} spool types`;
+  $("brandTypes").innerHTML = typePanel(b, typesOf(b.name));
 }
 function drawLists() {
+  if (openBrand) drawTypes();
   for (const box of document.querySelectorAll("[data-list]")) {
     const rows = state[box.dataset.list], ul = box.querySelector("ul");
     ul.hidden = !rows.length;
     const brands = box.dataset.list === "brands";
     ul.innerHTML = rows.map(b => {
       const used = b.spools ? `${b.spools} ${b.spools === 1 ? "spool" : "spools"}` : "No spools";
-      const types = brands ? typesOf(b.name) : [], shown = brands && b.id === openBrand;
+      const types = brands ? typesOf(b.name) : [];
       const what = brands
-        ? `<button class="what fold" data-fold="${b.id}" aria-expanded="${shown}"><span class="arrow" aria-hidden="true"></span><span>${esc(b.name)}<span class="meta">${used}${types.length ? `, ${types.length} ${types.length === 1 ? "type" : "types"}` : ""}</span></span></button>`
+        ? `<button class="what fold" data-fold="${b.id}" aria-haspopup="dialog"><span class="arrow" aria-hidden="true"></span><span>${esc(b.name)}<span class="meta">${used}${types.length ? `, ${types.length} ${types.length === 1 ? "type" : "types"}` : ""}</span></span></button>`
         : `<div class="what">${esc(b.name)}<div class="meta">${used}</div></div>`;
-      return `<li>${what}<button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button>${shown ? typePanel(b, types) : ""}</li>`;
+      return `<li>${what}<button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`;
     }).join("");
   }
 }
@@ -479,19 +493,23 @@ $("spoolForm").elements.brand.oninput = () => {
   if (String(next) !== kept) useType();
 };
 onSave("typeForm", d => api("PUT", `/api/spool_types/${editing}`, d), "Spool type saved");
-const brandBox = document.querySelector("[data-list=brands] ul");
+document.querySelector("[data-list=brands] ul").addEventListener("click", e => {
+  const btn = e.target.closest("[data-fold]");
+  if (btn) { openBrand = Number(btn.dataset.fold); drawTypes(); open("brandDlg"); }
+});
+$("brandDlg").onclose = () => openBrand = null;
+const brandBox = $("brandTypes");
 brandBox.onsubmit = async e => {
   e.preventDefault();
   const form = e.target, err = form.querySelector(".err"); err.textContent = "";
   try {
     await api("POST", "/api/spool_types", {...Object.fromEntries(new FormData(form)), brand: form.dataset.brand});
-    await refresh(); toast("Spool type added");
+    await refresh(); brandBox.querySelector("[name=name]").focus();
   } catch (x) { err.textContent = x.message; }
 };
 brandBox.addEventListener("click", e => {
   const btn = e.target.closest("button"); if (!btn) return;
-  const {fold, typeEdit, typeDrop} = btn.dataset, t = state.spool_types.find(x => x.id === Number(typeEdit || typeDrop));
-  if (fold) { openBrand = openBrand === Number(fold) ? null : Number(fold); drawLists(); brandBox.querySelector(`[data-fold="${fold}"]`).focus(); }
+  const {typeEdit, typeDrop} = btn.dataset, t = state.spool_types.find(x => x.id === Number(typeEdit || typeDrop));
   if (typeEdit) { editing = t.id; $("typeBrand").textContent = t.brand; const f = $("typeForm").elements; f.name.value = t.name; f.empty_g.value = t.empty_g; open("typeDlg"); }
   if (typeDrop && (!t.spools || confirm(`Remove ${t.brand} ${t.name}? Spools that use it keep their empty weight.`))) run(() => api("DELETE", `/api/spool_types/${t.id}`), "Spool type removed");
 });
