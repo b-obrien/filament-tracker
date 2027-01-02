@@ -68,9 +68,8 @@ input[type=color]{padding:4px;height:42px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
 .qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
-#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.fold{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
-.arrow{width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 2px}
-#brandTitle{margin-bottom:12px}.types .log{margin-bottom:18px}.sub{font-size:.9rem;font-weight:600}
+#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.fold{text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
+#brandName{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:22px}#brandName label{flex:1}#brandName button{min-width:112px}#brandName .err{flex-basis:100%;margin:0}.types h3{font-size:1rem;margin:0 0 8px}.types .log{margin-bottom:18px}.sub{font-size:.9rem;font-weight:600}
 .types form{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.types form input{flex:1 1 180px;width:auto;min-width:0}.types .err{flex-basis:100%;margin:0}
 #weighForm label+label,#typeForm label+label{margin-top:14px}
 .sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
@@ -98,7 +97,7 @@ input[type=color]{padding:4px;height:42px}
   <button id="printBtn" class="main">Log print</button>
 </header>
 <main id="settings" hidden>
-  <p class="meta intro">These are suggested when you add a spool. Renaming one updates every spool that uses it. Click a brand to set up its spool types and their empty weights.</p>
+  <p class="meta intro">These are suggested when you add a spool. Renaming one updates every spool that uses it. Edit a brand to set up its spool types and their empty weights.</p>
   <div class="lists">
   <section data-list="brands">
     <h2>Brands</h2>
@@ -178,7 +177,8 @@ input[type=color]{padding:4px;height:42px}
 </form></dialog>
 
 <dialog id="brandDlg" aria-labelledby="brandTitle">
-  <h2 id="brandTitle"></h2>
+  <h2 id="brandTitle">Edit brand</h2>
+  <form id="brandName" novalidate><label>Brand name<input name="name" autocomplete="off"></label><button>Save name</button><p class="err" role="alert"></p></form>
   <div id="brandTypes"></div>
   <div class="end"><button type="button" data-close>Close</button></div>
 </dialog>
@@ -310,14 +310,13 @@ const typesOf = brand => state.spool_types.filter(t => t.brand.toLowerCase() ===
 function typePanel(b, types) {
   const rows = types.map(t => `<li><div class="what">${esc(t.name)}<div class="meta">${t.spools ? `${t.spools} ${t.spools === 1 ? "spool" : "spools"}` : "No spools"}</div></div><div class="num">${g(t.empty_g)}</div>
       <button class="link" data-type-edit="${t.id}" aria-label="Edit ${esc(b.name)} ${esc(t.name)}">Edit</button><button class="link" data-type-drop="${t.id}" aria-label="Remove ${esc(b.name)} ${esc(t.name)}">Remove</button></li>`).join("");
-  return `<div class="types">${rows ? `<ul class="log">${rows}</ul>` : `<p class="meta">No spool types yet. Add one to save what its empty spool weighs.</p>`}
+  return `<div class="types"><h3>Spool types</h3>${rows ? `<ul class="log">${rows}</ul>` : `<p class="meta">No spool types yet. Add one to save what its empty spool weighs.</p>`}
     <div class="sub">Add a spool type</div>
     <form novalidate data-brand="${esc(b.name)}"><input name="name" placeholder="Such as Cardboard" aria-label="New spool type" autocomplete="off"><input name="empty_g" type="number" inputmode="decimal" step="any" placeholder="Empty weight (g)" aria-label="Empty weight in grams"><button class="main">Add type</button><p class="err" role="alert"></p></form></div>`;
 }
 function drawTypes() {
   const b = state.brands.find(x => x.id === openBrand);
   if (!b) return $("brandDlg").close();
-  $("brandTitle").textContent = `${b.name} spool types`;
   $("brandTypes").innerHTML = typePanel(b, typesOf(b.name));
 }
 function drawLists() {
@@ -330,9 +329,9 @@ function drawLists() {
       const used = b.spools ? `${b.spools} ${b.spools === 1 ? "spool" : "spools"}` : "No spools";
       const types = brands ? typesOf(b.name) : [];
       const what = brands
-        ? `<button class="what fold" data-fold="${b.id}" aria-haspopup="dialog"><span class="arrow" aria-hidden="true"></span><span>${esc(b.name)}<span class="meta">${used}${types.length ? `, ${types.length} ${types.length === 1 ? "type" : "types"}` : ""}</span></span></button>`
+        ? `<button class="what fold" data-fold="${b.id}" aria-haspopup="dialog">${esc(b.name)}<span class="meta">${used}${types.length ? `, ${types.length} ${types.length === 1 ? "type" : "types"}` : ""}</span></button>`
         : `<div class="what">${esc(b.name)}<div class="meta">${used}</div></div>`;
-      return `<li>${what}<button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`;
+      return `<li>${what}${brands ? `<button class="link" data-fold="${b.id}" aria-label="Edit ${esc(b.name)}">Edit</button>` : `<button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button>`}<button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`;
     }).join("");
   }
 }
@@ -458,11 +457,24 @@ onSave("weighForm", d => api("POST", `/api/spools/${editing}/weigh`, d), "Weight
 onSave("printForm", d => api("POST", "/api/prints", {name: d.name, used: [...$("rows").children].map(r => ({spool_id: Number(r.querySelector("select").value), grams: r.querySelector("input").value}))}), "Print saved");
 
 let list = "brands"; // which list the rename box is for
-onSave("renameForm", d => {
-  const other = state[list].find(b => b.id !== editing && b.name.toLowerCase() === d.name.trim().toLowerCase());
-  if (other && !confirm(`${other.name} is already in the list. Combine the two ${list}? This can't be undone.`)) throw new Error("Choose a different name, or combine the two.");
-  return api("PUT", `/api/${list}/${editing}`, {name: d.name, merge: !!other});
-}, "Name saved");
+// Rename an entry. If the new name is taken, offer to combine the two.
+async function renameItem(kind, id, name) {
+  const other = state[kind].find(b => b.id !== id && b.name.toLowerCase() === name.trim().toLowerCase());
+  if (other && !confirm(`${other.name} is already in the list. Combine the two ${kind}? This can't be undone.`)) throw new Error("Choose a different name, or combine the two.");
+  await api("PUT", `/api/${kind}/${id}`, {name, merge: !!other});
+  return other ? other.id : id;
+}
+onSave("renameForm", d => renameItem(list, editing, d.name), "Name saved");
+$("brandName").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, err = form.querySelector(".err"), btn = form.querySelector("button"); err.textContent = "";
+  try {
+    openBrand = await renameItem("brands", openBrand, form.elements.name.value);
+    await refresh();
+    form.elements.name.value = state.brands.find(b => b.id === openBrand).name;
+    btn.textContent = "Saved"; setTimeout(() => btn.textContent = "Save name", 2000);
+  } catch (x) { err.textContent = x.message; }
+};
 for (const box of document.querySelectorAll("[data-list]")) {
   const kind = box.dataset.list, word = WORD[kind];
   box.querySelector("form").onsubmit = async e => {
@@ -495,7 +507,7 @@ $("spoolForm").elements.brand.oninput = () => {
 onSave("typeForm", d => api("PUT", `/api/spool_types/${editing}`, d), "Spool type saved");
 document.querySelector("[data-list=brands] ul").addEventListener("click", e => {
   const btn = e.target.closest("[data-fold]");
-  if (btn) { openBrand = Number(btn.dataset.fold); drawTypes(); open("brandDlg"); }
+  if (btn) { openBrand = Number(btn.dataset.fold); drawTypes(); $("brandName").elements.name.value = state.brands.find(b => b.id === openBrand).name; open("brandDlg"); }
 });
 $("brandDlg").onclose = () => openBrand = null;
 const brandBox = $("brandTypes");

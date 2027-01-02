@@ -43,7 +43,7 @@ download fails, the version you're running is left alone.
   The app subtracts the empty spool weight and shows the filament left. You can correct the
   empty spool weight there too, and it's remembered for that spool.
 - **Spool types** save the empty weight of each manufacturer's spools, such as Bambu Lab cardboard.
-  Click a brand under **Settings** to add them, or do it while adding a spool. Then pick one and
+  Use **Edit** on a brand under **Settings** to add them, or do it while adding a spool. Then pick one and
   the weight is filled in.
 - **Settings** is where you add, rename or remove brands, materials and locations. A new one you
   type while adding a spool joins the list by itself.
