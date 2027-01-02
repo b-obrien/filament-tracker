@@ -48,7 +48,14 @@ CREATE TABLE IF NOT EXISTS locations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE
 );
+-- empty spools by manufacturer, such as "Bambu Lab" + "Reusable plastic"
+CREATE TABLE IF NOT EXISTS spool_types (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand TEXT NOT NULL COLLATE NOCASE, name TEXT NOT NULL COLLATE NOCASE,
+  empty_g REAL NOT NULL, UNIQUE (brand, name)
+);
 """
+
 # The lists managed under Settings: table name -> (spool column, wording, starting entries)
 LISTS = {
     "brands": ("brand", "Brand",
@@ -61,7 +68,7 @@ LISTS = {
                    "Shelf", "Dry box"]),
 }
 SPOOL_COLS = ["id", "brand", "material", "color_name", "hex", "full_g", "remaining_g",
-              "empty_g", "price", "location", "notes", "finished", "weighed_after"]
+              "empty_g", "price", "location", "notes", "finished", "weighed_after", "type_id"]
 PRINT_COLS = ["id", "spool_id", "name", "grams", "deducted_g", "cost", "created",
               "spool_label", "hex"]
 
@@ -140,6 +147,8 @@ def list_name(db, table, name):
 def set_up_database():
     with closing(connect()) as db, db:
         db.executescript(SCHEMA)
+        if "type_id" not in [r["name"] for r in db.execute("PRAGMA table_info(spools)")]:
+            db.execute("ALTER TABLE spools ADD COLUMN type_id INTEGER")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         # Each list is filled once, starting with what the spools already use.
         for step, (table, (column, _, starters)) in enumerate(LISTS.items(), 1):
@@ -163,6 +172,9 @@ def get_state(db, _id, _data):
         **{table: [dict(r) for r in db.execute(
             f"SELECT id, name, (SELECT COUNT(*) FROM spools WHERE {column}=name COLLATE NOCASE)"
             f" AS spools FROM {table} ORDER BY name")] for table, (column, *_) in LISTS.items()},
+        "spool_types": [dict(r) for r in db.execute(
+            "SELECT *, (SELECT COUNT(*) FROM spools WHERE type_id=spool_types.id) AS spools"
+            " FROM spool_types ORDER BY brand, name")],
         "low_grams": LOW_GRAMS, "currency": CURRENCY,
     }
 
@@ -179,10 +191,30 @@ def get_summary(db, _id, _data):
     }
 
 
+def create_type(db, brand, name, empty_g):
+    brand = list_name(db, "brands", brand)
+    if db.execute("SELECT 1 FROM spool_types WHERE brand=? AND name=?", (brand, name)).fetchone():
+        raise Problem(f"{brand} already has a spool type called {name}.")
+    return db.execute("INSERT INTO spool_types (brand, name, empty_g) VALUES (?,?,?)",
+                      (brand, name, empty_g)).lastrowid
+
+
+def chosen_type(db, spool, data):
+    """The spool type picked on the form, which may be a new one to add."""
+    if data.get("type_id") == "new":
+        name = text(data, "new_type", "New spool type name", True)
+        empty = number(data, "empty_g", "Empty spool weight", low=1)
+        return create_type(db, spool["brand"], name, empty)
+    row = db.execute("SELECT id FROM spool_types WHERE id=? AND brand=?",
+                     (data.get("type_id"), spool["brand"])).fetchone()
+    return row[0] if row else None
+
+
 def add_spool(db, _id, data):
     s = read_spool(data)
     for table, (column, *_) in LISTS.items():
         s[column] = list_name(db, table, s[column])
+    s["type_id"] = chosen_type(db, s, data)
     s["weighed_after"] = last_print_id(db)
     cur = db.execute(f"INSERT INTO spools ({','.join(s)}) VALUES ({','.join('?' * len(s))})",
                      list(s.values()))
@@ -195,6 +227,8 @@ def edit_spool(db, spool_id, data):
     for table, (column, *_) in LISTS.items():
         if s[column] != old[column]:
             s[column] = list_name(db, table, s[column])
+    if "type_id" in data:
+        s["type_id"] = chosen_type(db, s, data)
     if s["remaining_g"] != old["remaining_g"]:
         s["weighed_after"] = last_print_id(db)
     db.execute(f"UPDATE spools SET {','.join(k + '=?' for k in s)} WHERE id=?",
@@ -266,6 +300,53 @@ def delete_print(db, print_id, _data):
     return {}
 
 
+def move_types(db, old_brand, new_brand):
+    """Carry spool types over when a brand is renamed or combined with another."""
+    for row in db.execute("SELECT * FROM spool_types WHERE brand=?", (old_brand,)).fetchall():
+        twin = db.execute("SELECT id FROM spool_types WHERE brand=? AND name=? AND id<>?",
+                          (new_brand, row["name"], row["id"])).fetchone()
+        if twin:
+            db.execute("UPDATE spools SET type_id=? WHERE type_id=?", (twin["id"], row["id"]))
+            db.execute("DELETE FROM spool_types WHERE id=?", (row["id"],))
+        else:
+            db.execute("UPDATE spool_types SET brand=? WHERE id=?", (new_brand, row["id"]))
+
+
+def find_type(db, type_id):
+    row = db.execute("SELECT * FROM spool_types WHERE id=?", (type_id,)).fetchone()
+    if not row:
+        raise Problem("That spool type is no longer in the list.", 404)
+    return row
+
+
+def add_type(db, _id, data):
+    create_type(db, text(data, "brand", "Brand", True), text(data, "name", "Spool type", True),
+                number(data, "empty_g", "Empty weight", low=1))
+    return {}
+
+
+def edit_type(db, type_id, data):
+    old = find_type(db, type_id)
+    name = text(data, "name", "Spool type", True)
+    empty = number(data, "empty_g", "Empty weight", low=1)
+    if db.execute("SELECT 1 FROM spool_types WHERE brand=? AND name=? AND id<>?",
+                  (old["brand"], name, type_id)).fetchone():
+        raise Problem(f'{old["brand"]} already has a spool type called {name}.')
+    db.execute("UPDATE spool_types SET name=?, empty_g=? WHERE id=?", (name, empty, type_id))
+    # Spools given their own weight while weighing keep it; the rest follow the type.
+    db.execute("UPDATE spools SET empty_g=? WHERE type_id=? AND empty_g=?",
+               (empty, type_id, old["empty_g"]))
+    return {}
+
+
+def delete_type(db, type_id, _data):
+    """Spools that use it keep their empty weight."""
+    find_type(db, type_id)
+    db.execute("UPDATE spools SET type_id=NULL WHERE type_id=?", (type_id,))
+    db.execute("DELETE FROM spool_types WHERE id=?", (type_id,))
+    return {}
+
+
 def list_actions(table):
     """The add, rename and remove actions for one of the lists under Settings."""
     column, word, _ = LISTS[table]
@@ -306,6 +387,8 @@ def list_actions(table):
                        " WHERE spool_id=? AND substr(spool_label,1,?)=?",
                        (new_start, len(start) + 1, row["id"], len(start), start))
             db.execute(f"UPDATE spools SET {column}=? WHERE id=?", (name, row["id"]))
+        if table == "brands":
+            move_types(db, old, name)
         return {}
 
     def remove(db, item_id, _data):
@@ -322,6 +405,8 @@ def list_actions(table):
 def get_backup(db, _id, _data):
     state = get_state(db, None, None)
     return {"filament_tracker_backup": 1, "spools": state["spools"], "prints": state["prints"],
+            "spool_types": [{k: t[k] for k in ("id", "brand", "name", "empty_g")}
+                            for t in state["spool_types"]],
             **{table: [row["name"] for row in state[table]] for table in LISTS}}
 
 
@@ -339,7 +424,16 @@ def restore_backup(db, _id, data):
                             "grams", "price", "cost", "finished", "weighed_after"):
                         number(row, key, key, high=1e12)
                 db.execute(f"INSERT INTO {table} ({','.join(cols)})"
-                           f" VALUES ({','.join('?' * len(cols))})", [row[c] for c in cols])
+                           f" VALUES ({','.join('?' * len(cols))})", [row.get(c) if c == "type_id" else row[c] for c in cols])
+        if "spool_types" in data:
+            db.execute("DELETE FROM spool_types")
+            for row in data["spool_types"]:
+                db.execute("INSERT INTO spool_types (id, brand, name, empty_g) VALUES (?,?,?,?)",
+                           (int(number(row, "id", "id", low=1, high=1e12)),
+                            text(row, "brand", "Brand", True), text(row, "name", "Name", True),
+                            number(row, "empty_g", "Empty weight", low=1)))
+        db.execute("UPDATE spools SET type_id=NULL"
+                   " WHERE type_id NOT IN (SELECT id FROM spool_types)")
         for table, (column, word, _) in LISTS.items():
             if table in data:
                 db.execute(f"DELETE FROM {table}")
@@ -368,6 +462,9 @@ ROUTES = [
     *list_actions("brands"),
     *list_actions("materials"),
     *list_actions("locations"),
+    ("POST", r"/api/spool_types", add_type),
+    ("PUT", r"/api/spool_types/(\d+)", edit_type),
+    ("DELETE", r"/api/spool_types/(\d+)", delete_type),
 ]
 
 

@@ -42,6 +42,8 @@ download fails, the version you're running is left alone.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the total weight.
   The app subtracts the empty spool weight and shows the filament left. You can correct the
   empty spool weight there too, and it's remembered for that spool.
+- **Spool types** save the empty weight of each manufacturer's spools, such as Bambu Lab cardboard.
+  Add them under **Settings** or while adding a spool, then pick one and the weight is filled in.
 - **Settings** is where you add, rename or remove brands, materials and locations. A new one you
   type while adding a spool joins the list by itself.
 - **Finish** puts a used-up roll away under Finished. **Delete** removes a spool for good, such as
