@@ -67,7 +67,7 @@ input[type=color]{padding:4px;height:42px}
 .err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
-.qr{min-height:0!important;padding:2px 8px!important;font-size:.9rem}
+.qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
 .one{margin:18px 0 16px}
 /* QR labels are 50 x 25 mm, black on white even in dark mode */
 .label{width:50mm;height:25mm;padding:1.5mm;display:flex;gap:2mm;align-items:center;background:#fff;color:#000;font-size:8pt;line-height:1.2;overflow:hidden;break-inside:avoid}
@@ -230,10 +230,10 @@ function card(s) {
     <div class="name">${esc(s.color_name)}</div><div class="meta">${esc(s.brand)} ${esc(s.material)}</div>
     <div class="left">${g(s.remaining_g)} <small>of ${g(s.full_g)}</small></div>
     ${s.location ? `<div class="meta">${esc(s.location)}</div>` : ""}${low ? `<span class="tag">Running low</span>` : ""}
-    <div class="meta">Spool ${s.id}<button class="link qr" data-do="qr" aria-label="QR code for spool ${s.id}">QR code</button></div></div></div>
+    <div class="meta">Spool ${s.id}<button class="link qr" data-do="qr" aria-label="QR code for spool ${s.id}">QR code</button><button class="link qr" data-do="remove" aria-label="Delete spool ${s.id}">Delete</button></div></div></div>
     ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
     <div class="acts">${s.finished
-      ? `<button data-do="reopen">Use again</button><button class="link" data-do="remove">Delete</button>`
+      ? `<button data-do="reopen">Use again</button>`
       : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button><button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}</div></article>`;
 }
 function fill(id, values) { $(id).innerHTML = [...new Set(values)].filter(Boolean).map(v => `<option value="${esc(v)}">`).join(""); }
@@ -424,7 +424,7 @@ $("spools").onclick = e => {
   if (act === "weigh") openWeigh(s);
   if (act === "finish") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: true}), "Moved to Finished");
   if (act === "reopen") run(() => api("POST", `/api/spools/${s.id}/finish`, {finished: false}), "Back in use");
-  if (act === "remove" && confirm(`Delete ${label(s)}? Its print history is kept. This can't be undone.`)) run(() => api("DELETE", `/api/spools/${s.id}`), "Spool deleted");
+  if (act === "remove" && confirm(`Delete spool ${s.id}, ${label(s)}? This can't be undone. Its print history is kept.${s.finished ? "" : " If the roll is just used up, choose Cancel and use Finish instead."}`)) run(() => api("DELETE", `/api/spools/${s.id}`), "Spool deleted");
 };
 $("log").onclick = e => { const id = e.target.dataset.undo; if (id) run(() => api("DELETE", `/api/prints/${id}`), "Print removed"); };
 $("backup").onclick = () => location.href = "/api/backup";

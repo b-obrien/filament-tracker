@@ -43,6 +43,8 @@ download fails, the version you're running is left alone.
   The app subtracts the empty spool weight.
 - **Settings** is where you add, rename or remove brands, materials and locations. A new one you
   type while adding a spool joins the list by itself.
+- **Finish** puts a used-up roll away under Finished. **Delete** removes a spool for good, such as
+  one added by mistake. Its print history is kept.
 - **Undo** in the history puts the filament back.
 
 ## Commands
