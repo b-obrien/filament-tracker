@@ -141,15 +141,15 @@ input[type=color]{padding:4px;height:42px}
 <dialog id="spoolDlg" aria-labelledby="spoolTitle"><form id="spoolForm" novalidate>
   <h2 id="spoolTitle"></h2>
   <div class="form">
-    <label>Brand<input name="brand" list="brands" autocomplete="off"></label>
-    <label>Material<input name="material" list="materials" autocomplete="off"></label>
+    <label>Brand<select data-for="brand"></select><input name="brand" aria-label="New brand" placeholder="New brand" autocomplete="off" hidden></label>
+    <label>Material<select data-for="material"></select><input name="material" aria-label="New material" placeholder="New material" autocomplete="off" hidden></label>
     <label>Colour name<input name="color_name" autocomplete="off"></label>
     <label>Colour style<select id="style"><option value="single">Single</option><option value="multi">Multi-colour</option><option value="rainbow">Rainbow</option></select></label>
     <div class="wide"><div class="picks" id="picks" role="group" aria-label="Spool colours"></div></div>
     <label>Filament when full (g)<input name="full_g" type="number" inputmode="decimal" step="any"></label>
     <label>Filament left (g)<input name="remaining_g" type="number" inputmode="decimal" step="any"></label>
     <label>Price<input name="price" type="number" inputmode="decimal" step="any"></label>
-    <label>Location<input name="location" list="places" autocomplete="off"></label>
+    <label>Location<select data-for="location"></select><input name="location" aria-label="New location" placeholder="New location" autocomplete="off" hidden></label>
     <label>Spool type<select name="type_id"></select></label>
     <label>Empty spool weight (g)<input name="empty_g" type="number" inputmode="decimal" step="any"></label>
     <label class="wide" id="newType" hidden>New spool type name<input name="new_type" autocomplete="off" placeholder="Such as Cardboard or Reusable plastic"></label>
@@ -213,7 +213,7 @@ input[type=color]{padding:4px;height:42px}
 </dialog>
 <div id="sheet"></div>
 
-<datalist id="brands"></datalist><datalist id="materials"></datalist><datalist id="places"></datalist>
+
 <div id="toast" role="status" hidden></div>
 
 <script src="/qrcode.js"></script>
@@ -290,7 +290,6 @@ function card(s) {
       ? `<button data-do="reopen">Use again</button>`
       : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button><button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}</div></article>`;
 }
-function fill(id, values) { $(id).innerHTML = [...new Set(values)].filter(Boolean).map(v => `<option value="${esc(v)}">`).join(""); }
 
 function draw() {
   const active = state.spools.filter(s => !s.finished), low = active.filter(s => s.remaining_g <= state.low_grams);
@@ -324,9 +323,6 @@ function draw() {
     <div class="what">${esc(p.name)}<div class="meta">${esc(p.spool_label)}, ${esc(new Date(p.created).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}))}</div></div>
     <div class="num">${g(p.grams)}<div class="meta">${esc(money(p.cost))}</div></div>
     <button class="link" data-undo="${p.id}" aria-label="Undo ${esc(p.name)}">Undo</button></li>`).join("");
-  fill("brands", state.brands.map(b => b.name));
-  fill("materials", state.materials.map(m => m.name));
-  fill("places", state.locations.map(l => l.name));
 }
 
 // Brands, materials and locations work the same way on the Settings page.
@@ -385,7 +381,7 @@ function typeNotes() {
   $("newType").hidden = kind !== "new";
   $("typeHint").textContent = kind === "new" ? `Enter what the empty spool weighs. The type is saved for your next ${b} spool.`
     : kind ? "Filled in from the spool type. Subtracted when you weigh this spool."
-    : b ? "Subtracted when you weigh the spool. Add a spool type to save the weight for next time." : "Enter a brand to choose its spool types.";
+    : b ? "Subtracted when you weigh the spool. Add a spool type to save the weight for next time." : "Choose a brand to see its spool types.";
 }
 function useType() {
   const f = $("spoolForm").elements, t = state.spool_types.find(x => x.id === Number(f.type_id.value));
@@ -394,6 +390,24 @@ function useType() {
   typeNotes();
 }
 const showMix = () => { if ($("mix")) $("mix").style.background = `linear-gradient(90deg,${picked.join(",")})`; };
+// Brand, material and location are ordinary drop-downs, which work on every phone.
+// "Add new" shows a text box; either way the value to save is kept in that box.
+const PICKERS = {brand: "brands", material: "materials", location: "locations"};
+function fillPicker(name) {
+  const f = $("spoolForm"), box = f.elements[name], sel = f.querySelector(`[data-for=${name}]`);
+  const names = state[PICKERS[name]].map(x => x.name), now = box.value;
+  // A spool may use a name that has since been removed from the list
+  if (now && !names.some(n => n.toLowerCase() === now.toLowerCase())) names.unshift(now);
+  sel.innerHTML = `<option value="">${name === "location" ? "Not set" : "Choose…"}</option>` + names.map(n => `<option>${esc(n)}</option>`).join("") + `<option value="__new__">Add new ${name}…</option>`;
+  sel.value = names.find(n => n.toLowerCase() === now.toLowerCase()) || "";
+  box.hidden = true;
+}
+function usePicker(name) {
+  const f = $("spoolForm"), box = f.elements[name], sel = f.querySelector(`[data-for=${name}]`), fresh = sel.value === "__new__";
+  box.hidden = !fresh; box.value = fresh ? "" : sel.value;
+  box.dispatchEvent(new Event("input", {bubbles: true}));
+  if (fresh) box.focus();
+}
 let picked = []; // the colours in the pickers on the spool form
 function drawPicks(colors) {
   if (colors) picked = [...colors];
@@ -414,6 +428,7 @@ function openSpool(s, copy) {
     : {brand: "", material: state.materials.some(m => m.name === "PLA") ? "PLA" : "", color_name: "", hex: "#178a72", full_g: 1000, remaining_g: 1000, empty_g: 250, price: "", location: "", notes: "", type_id: ""};
   $("spoolTitle").textContent = editing ? "Edit spool" : "Add spool";
   for (const el of $("spoolForm").elements) if (el.name) el.value = v[el.name] ?? "";
+  Object.keys(PICKERS).forEach(fillPicker);
   fillTypes(v.type_id);
   $("style").value = isRainbow(v) ? "rainbow" : colorsOf(v).length > 1 ? "multi" : "single";
   drawPicks(isRainbow(v) ? ["#178a72"] : colorsOf(v));
@@ -540,6 +555,7 @@ $("labels").onclick = () => printLabels(state.spools.filter(s => !s.finished));
 $("qrPrint").onclick = () => printLabels([qrSpool]);
 $("qrSave").onclick = () => saveLabel(qrSpool);
 
+document.querySelectorAll("[data-for]").forEach(sel => sel.onchange = () => usePicker(sel.dataset.for));
 $("style").onchange = () => drawPicks();
 $("picks").oninput = e => { picked[e.target.dataset.pick] = e.target.value; showMix(); };
 $("picks").onclick = e => {

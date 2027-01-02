@@ -31,7 +31,8 @@ download fails, the version you're running is left alone.
 
 ## Everyday use
 
-- **Add spool** once for each roll.
+- **Add spool** once for each roll. Pick the brand, material and location from
+  the lists, or choose **Add new** at the bottom of a list.
 - **QR labels** appear when you add a spool, sized 50 x 25 mm. Print the label or save it as an
   image for a label printer's app. Scan it with your phone to go straight to weighing that spool. Use **QR code** on a
   spool to get its label again, or **Print all QR labels** at the bottom of the page.
