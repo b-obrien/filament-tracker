@@ -6,54 +6,62 @@
 <title>Filament Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23178a72' stroke-width='9'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#eceff0;--card:#fbfcfc;--ink:#182225;--soft:#566469;--line:#ccd4d6;--rim:#aab5b8;--act:#126b59;--act-ink:#fff;--warn:#a13d0b;--warn-bg:#fbe6d8;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#12181a;--card:#1c2427;--ink:#e6eced;--soft:#9dabb0;--line:#344045;--rim:#5a696e;--act:#56c7ab;--act-ink:#08251e;--warn:#ffb084;--warn-bg:#44271a;color-scheme:dark}}
+@font-face{font-family:Rounded;src:url(/rounded-500.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:Rounded;src:url(/rounded-800.woff2) format("woff2");font-weight:601 900;font-display:swap}
+:root{--bg:#d8eaf1;--card:#fff;--ink:#0b2938;--soft:#426273;--line:#b4d0dc;--rim:#8fb0bf;--flange:#e3eef3;--act:#c0174f;--act-ink:#fff;--act-low:#8c0c37;--warn:#8a4300;--warn-bg:#ffe3b0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e2a3a;--card:#17394c;--ink:#eff8fb;--soft:#a6c4d1;--line:#2d5369;--rim:#7fa3b4;--flange:#23495e;--act:#ff7d9f;--act-ink:#3a0315;--act-low:#c94a6d;--warn:#ffc861;--warn-bg:#4c3a14;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Rounded,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main,header{max-width:1120px;margin:auto;padding:0 20px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-top:26px}
-h1{font-size:1.5rem;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap}
-h2{font-size:1.15rem;margin:40px 0 12px}
+h1{font-size:1.75rem;font-weight:800;line-height:1.2;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap;display:flex;align-items:center;gap:10px}h1 svg{width:36px;height:36px;flex:none}
+h2{font-size:1.4rem;font-weight:800;letter-spacing:-.01em;line-height:1.25;margin:44px 0 14px}
 button,input,select,textarea{font:inherit;color:inherit}
-button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:42px}
+button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;cursor:pointer;min-height:44px}
 button:hover{border-color:var(--soft)}
-button.main{background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:600}
+button.main{background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:800;box-shadow:0 3px 0 var(--act-low)}button.main:hover{border-color:var(--act);filter:brightness(1.06)}button.main:active{transform:translateY(3px);box-shadow:none}button:disabled{opacity:.5;cursor:default}
 button.link{border:0;background:none;padding:6px 8px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 button.link:hover{color:var(--ink)}
 :focus-visible{outline:3px solid var(--act);outline-offset:2px}
-.totals{margin:14px 0 22px;color:var(--soft);font-variant-numeric:tabular-nums}
-.totals b{color:var(--ink)}
+.totals{margin:30px 0 14px;color:var(--soft);font-size:1.25rem;line-height:1.3}
+.totals b{color:var(--ink);font-weight:800}.totals b:first-child{font-size:2.5rem;letter-spacing:-.03em;line-height:1}
+/* The whole collection as one printed strip: a stripe per spool, as wide as what's left */
+.band{display:flex;height:84px;border-radius:20px;overflow:hidden;margin-bottom:26px;position:relative;border:1px solid var(--line);background:var(--card)}
+.band i{flex:1 1 0;min-width:5px;cursor:pointer;transition:flex-grow .25s}.band i:hover{flex-grow:calc(var(--w)*1.35 + 60)!important}
+.band::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 4px,#00000024 4px 5px,#ffffff1f 5px 6px,#0000 6px 7px)}
 .low{color:var(--warn)!important}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .tools input{flex:1 1 220px}
-input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:42px}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 13px;min-height:44px}
 .tools select{width:auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
-.spool{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.top{display:flex;gap:16px;align-items:center}
-.top svg{width:104px;height:104px;flex:none}
-.top div{min-width:0;overflow-wrap:anywhere}
-.name{font-weight:650;font-size:1.05rem;line-height:1.25}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,325px),1fr));gap:18px}
+.spool{position:relative;overflow:hidden;background:var(--card);background:color-mix(in srgb,var(--c) 17%,var(--card));border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.top{min-height:160px;padding-right:138px;display:flex;flex-direction:column;align-items:flex-start}
+.top svg{position:absolute;width:196px;height:196px;top:-14px;right:-62px}
+.top div{max-width:100%;overflow-wrap:anywhere}
+.spin svg{animation:spin 1.1s cubic-bezier(.3,.1,.2,1)}@keyframes spin{from{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){.spin svg{animation:none}.band i{transition:none}}.spin{outline:3px solid var(--act);outline-offset:3px}
+.name{font-weight:800;font-size:1.25rem;line-height:1.2}
 .meta{color:var(--soft);font-size:.9rem}
-.left{font-size:1.5rem;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
-.left small{font-size:.875rem;font-weight:400;color:var(--soft);letter-spacing:0}
-.tag{display:inline-block;background:var(--warn-bg);color:var(--warn);font-size:.82rem;font-weight:600;border-radius:5px;padding:1px 7px}
+.left{font-size:2.25rem;font-weight:800;letter-spacing:-.03em;line-height:1;margin:12px 0 8px}
+.left small{display:block;font-size:.9rem;font-weight:500;line-height:1.4;margin-top:4px;color:var(--soft);letter-spacing:0}
+.tag{display:inline-block;background:var(--warn-bg);color:var(--warn);font-size:.82rem;font-weight:800;border-radius:999px;padding:2px 10px;margin-top:6px}
 .note{font-size:.9rem;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
-.acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;align-items:center;font-size:.9rem}
-.acts button:not(.link){padding:7px 12px}.acts .link{padding:6px 4px}
-.empty{border:1px dashed var(--rim);border-radius:12px;padding:36px 20px;text-align:center;color:var(--soft)}
+.acts{display:flex;gap:8px;margin-top:auto}.acts button{flex:1;border-color:var(--rim);font-weight:800}
+.links{display:flex;justify-content:space-between;margin:-8px -4px -8px;font-size:.9rem}.links .link{padding:6px 4px;min-height:40px}
+.empty{border:1px dashed var(--rim);border-radius:24px;padding:48px 20px;text-align:center;color:var(--soft)}
 .empty p{margin:0 0 14px}
-.log{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.log li{display:flex;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.log{list-style:none;margin:0;padding:0;background:var(--card);border-radius:20px}
+.log li{display:flex;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
 .log li:first-child{border-top:0}
-.log .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--rim);flex:none}
+.log .dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--rim);flex:none;position:relative}.log .dot::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--card);border:1px solid var(--rim)}
 .log .what{flex:1;min-width:0;overflow-wrap:anywhere}
 .log .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #settings{padding-bottom:48px}.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 28px;align-items:start}.lists h2{margin-top:12px!important}.lists input{flex-basis:140px}#settings h2{margin-top:28px}.intro{margin:18px 0 8px}
 .lists .err{flex-basis:100%;margin:0}
 footer{margin:36px 0 48px;color:var(--soft);font-size:.9rem;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:calc(100dvh - 24px);overflow:auto}
-dialog::backdrop{background:#0009}
+dialog{border:0;border-radius:24px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#04131ccc}
 dialog h2{margin:0 0 16px}
 label{display:block;font-size:.9rem;font-weight:600}
 label input,label select,label textarea{margin-top:4px;font-weight:400;font-size:1rem}
@@ -65,20 +73,19 @@ input[type=color]{padding:4px;height:42px}
 .end{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 .err{color:var(--warn);margin:14px 0 0;font-weight:600}
 .err:empty{display:none}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:800;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
 .picks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.picks input{width:64px;flex:none}.picks.one-only .pick,.picks.one-only input{width:100%}
 .picks .pick{display:flex;align-items:center}.picks .pick button{border:0;background:none;padding:4px 8px;min-height:42px}
-.rainbow{height:42px;width:100%;border-radius:8px;border:1px solid var(--line)}
-.qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
+.rainbow{height:44px;width:100%;border-radius:12px;border:1px solid var(--line)}
 #weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.fold{text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
 #brandName{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:22px}#brandName label{flex:1}#brandName button{min-width:112px}#brandName .err{flex-basis:100%;margin:0}.types h3{font-size:1rem;margin:0 0 8px}.types .log{margin-bottom:18px}.sub{font-size:.9rem;font-weight:600}
 .types form{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.types form input{flex:1 1 180px;width:auto;min-width:0}.types .err{flex-basis:100%;margin:0}
 #weighForm label+label,#typeForm label+label{margin-top:14px}
-.sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
+.sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:2.25rem;font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .one{margin:18px 0 16px}
 /* QR labels are 50 x 25 mm, black on white even in dark mode */
-.label{width:50mm;height:25mm;padding:1.5mm;display:flex;gap:2mm;align-items:center;background:#fff;color:#000;font-size:8pt;line-height:1.2;overflow:hidden;break-inside:avoid}
+.label{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;width:50mm;height:25mm;padding:1.5mm;display:flex;gap:2mm;align-items:center;background:#fff;color:#000;font-size:8pt;line-height:1.2;overflow:hidden;break-inside:avoid}
 .label svg{width:22mm;height:22mm;flex:none}
 .label div{min-width:0;overflow-wrap:anywhere;max-height:22mm;overflow:hidden}
 .label b,.label span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
@@ -89,12 +96,12 @@ input[type=color]{padding:4px;height:42px}
 @page sheet{margin:10mm}
 @media print{html,body{background:#fff}body>*{display:none!important}body>#sheet{display:flex!important;flex-wrap:wrap;gap:3mm}#sheet.many{page:sheet}#sheet.many .label{border:.2mm dashed #999}}
 @media(max-width:480px){#qrView .label{zoom:1.35}#qrDlg .end{gap:6px}#qrDlg .end button{padding:9px 10px;white-space:nowrap}}
-@media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header{gap:8px}header button{flex:1 1 auto;padding:9px 8px;white-space:nowrap}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
+@media(max-width:480px){.form{grid-template-columns:1fr}h1{flex-basis:100%}header{gap:8px}#search{flex-basis:100%}.tools select{flex:1 1 auto;font-size:.9rem;padding-left:10px;min-width:0;padding-right:4px}header button{flex:1 1 auto;padding:9px 8px;white-space:nowrap}.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 84px auto}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Filament Tracker</h1>
+  <h1><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="13" fill="none" stroke="var(--act)" stroke-width="8"/><circle cx="18" cy="18" r="4" fill="var(--ink)"/></svg>Filament Tracker</h1>
   <button id="setBtn">Settings</button>
   <button id="addBtn">Add spool</button>
   <button id="printBtn" class="main">Log print</button>
@@ -122,11 +129,12 @@ input[type=color]{padding:4px;height:42px}
 <main id="home">
   <div class="one" id="one" hidden><button id="allBtn">Show all spools</button></div>
   <p class="totals" id="totals"></p>
+  <div class="band" id="band" role="img" aria-label="Your spools by colour, sized by the filament left" hidden></div>
   <div class="tools" id="tools">
     <input id="search" type="search" placeholder="Search brand, colour or location" aria-label="Search spools">
     <select id="material" aria-label="Material"></select>
     <select id="sort" aria-label="Sort by">
-      <option value="new">Newest first</option><option value="low">Least left first</option><option value="loc">By location</option>
+      <option value="new">Newest</option><option value="low">Least left</option><option value="loc">By location</option>
     </select>
     <select id="show" aria-label="Which spools"><option value="0">In use</option><option value="1">Finished</option></select>
   </div>
@@ -267,28 +275,46 @@ function wound(s, r) { // the filament itself: one disc, or many thin slices tha
   return c.map((h, i) => `<path d="M52 52L${at(i)}A${r} ${r} 0 0 1 ${at(i + 1)}z" fill="${esc(h)}" stroke="${esc(h)}" stroke-width=".4"/>`).join("") + `<circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--rim)"/>`;
 }
 
+// Light catching the wound filament, as soft wedges on opposite sides.
+function sheen(r) {
+  const pt = d => { const a = d * Math.PI / 180; return `${(52 + r * Math.cos(a)).toFixed(2)} ${(52 + r * Math.sin(a)).toFixed(2)}`; };
+  return [[205, 245], [213, 237], [30, 62], [37, 55]].map(([a, b]) => `<path d="M52 52L${pt(a)}A${r} ${r} 0 0 1 ${pt(b)}z" fill="#fff" fill-opacity=".13"/>`).join("");
+}
 // Side view of a spool: the wound filament shrinks as it is used.
 function spoolSvg(s) {
   const hub = 17, full = 44, part = Math.min(1, s.remaining_g / s.full_g);
   const r = Math.sqrt(hub * hub + part * (full * full - hub * hub));
   let rings = "";
-  for (let x = hub + 5; x < r - 1; x += 5) rings += `<circle cx="52" cy="52" r="${x}" fill="none" stroke="#808080" stroke-opacity=".35"/>`;
+  for (let x = hub + 5; x < r - 1; x += 5) rings += `<circle cx="52" cy="52" r="${x}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".7"/>`;
   return `<svg viewBox="0 0 104 104" role="img" aria-label="${Math.round(part * 100)}% left">
-    <circle cx="52" cy="52" r="49" fill="none" stroke="var(--rim)" stroke-width="3"/>
-    ${part > 0 ? wound(s, r) : ""}${rings}
-    <circle cx="52" cy="52" r="${hub}" fill="var(--card)" stroke="var(--rim)" stroke-width="3"/></svg>`;
+    <circle cx="52" cy="52" r="49" fill="var(--flange)" stroke="var(--rim)" stroke-width="2.5"/>
+    ${part > 0 ? wound(s, r) : ""}${rings}${part > 0 ? sheen(r) : ""}
+    <circle cx="52" cy="52" r="${hub}" fill="var(--flange)" stroke="var(--rim)" stroke-width="2"/>${[0, 120, 240].map(a => `<circle cx="52" cy="41.5" r="3.4" fill="var(--rim)" transform="rotate(${a} 52 52)"/>`).join("")}
+    <circle cx="52" cy="52" r="5" fill="var(--bg)" stroke="var(--rim)" stroke-width="1.5"/></svg>`;
 }
 function card(s) {
   const low = !s.finished && s.remaining_g <= state.low_grams;
-  return `<article class="spool" data-id="${s.id}"><div class="top">${spoolSvg(s)}<div>
+  return `<article class="spool" data-id="${s.id}" style="--c:${esc(colorsOf(s)[0])}"><div class="top">${spoolSvg(s)}<div>
     <div class="name">${esc(s.color_name)}</div><div class="meta">${esc(s.brand)} ${esc(s.material)}</div>
     <div class="left">${g(s.remaining_g)} <small>of ${g(s.full_g)}</small></div>
-    ${s.location ? `<div class="meta">${esc(s.location)}</div>` : ""}${low ? `<span class="tag">Running low</span>` : ""}
-    <div class="meta">Spool ${s.id}<button class="link qr" data-do="qr" aria-label="QR code for spool ${s.id}">QR code</button><button class="link qr" data-do="remove" aria-label="Delete spool ${s.id}">Delete</button></div></div></div>
+    <div class="meta">${s.location ? `${esc(s.location)}, spool ${s.id}` : `Spool ${s.id}`}</div>${low ? `<span class="tag">Running low</span>` : ""}</div></div>
     ${s.notes ? `<div class="note">${esc(s.notes)}</div>` : ""}
-    <div class="acts">${s.finished
-      ? `<button data-do="reopen">Use again</button>`
-      : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button><button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}</div></article>`;
+    <div class="acts">${s.finished ? `<button data-do="reopen">Use again</button>` : `<button data-do="print">Log print</button><button data-do="weigh">Weigh</button>`}</div>
+    <div class="links">${s.finished ? "" : `<button class="link" data-do="edit">Edit</button><button class="link" data-do="copy">Copy</button><button class="link" data-do="finish">Finish</button>`}<button class="link" data-do="qr" aria-label="QR code for spool ${s.id}">QR code</button><button class="link" data-do="remove" aria-label="Delete spool ${s.id}">Delete</button></div></article>`;
+}
+
+const stripe = s => colorsOf(s).length > 1 ? `linear-gradient(90deg,${colorsOf(s).join(",")})` : colorsOf(s)[0];
+function hue(s) {
+  const [r, gr, b] = [1, 3, 5].map(i => parseInt(colorsOf(s)[0].slice(i, i + 2), 16)), hi = Math.max(r, gr, b), d = hi - Math.min(r, gr, b);
+  if (d < 28) return 1000 - hi; // greys, light to dark
+  return ((hi === r ? (gr - b) / d : hi === gr ? 2 + (b - r) / d : 4 + (r - gr) / d) * 60 + 375) % 360;
+}
+// Clicking a stripe finds that spool's card and gives it a spin.
+function goTo(id) {
+  if (!document.querySelector(`.spool[data-id="${id}"]`)) { $("search").value = ""; $("material").value = ""; $("show").value = "0"; draw(); }
+  const el = document.querySelector(`.spool[data-id="${id}"]`);
+  el.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth", block: "center"});
+  el.classList.remove("spin"); void el.offsetWidth; el.classList.add("spin"); setTimeout(() => el.classList.remove("spin"), 1800);
 }
 
 function draw() {
@@ -296,6 +322,8 @@ function draw() {
   const kg = active.reduce((t, s) => t + s.remaining_g, 0) / 1000;
   const worth = active.reduce((t, s) => t + s.price * s.remaining_g / s.full_g, 0);
   $("totals").innerHTML = active.length ? `<b>${kg.toFixed(2)} kg</b> on <b>${active.length}</b> ${active.length === 1 ? "spool" : "spools"}, worth <b>${esc(money(worth))}</b>${low.length ? `. <b class="low">${low.length} running low</b>` : ""}` : "";
+  // Arranged by hue, with greys at the end
+  $("band").innerHTML = active.filter(s => s.remaining_g > 0).sort((a, b) => hue(a) - hue(b)).map(s => `<i data-go="${s.id}" title="${esc(label(s))}, ${g(s.remaining_g)}" style="--w:${s.remaining_g};flex-grow:${s.remaining_g};background:${esc(stripe(s))}"></i>`).join("");
   $("tools").hidden = !state.spools.length;
   $("printBtn").disabled = !active.length; showPage(); drawLists();
 
@@ -305,7 +333,7 @@ function draw() {
   const words = $("search").value.toLowerCase().split(/\s+/), mat = $("material").value, fin = Number($("show").value);
   // A scanned QR code opens the page at #spool-12, which shows only that spool.
   const only = scanned();
-  $("one").hidden = !only; $("totals").hidden = !!only; if (only) $("tools").hidden = true;
+  $("one").hidden = !only; $("totals").hidden = !!only; $("band").hidden = !!only || !$("band").innerHTML; if (only) $("tools").hidden = true;
   const list = only ? state.spools.filter(s => s.id === only) : state.spools.filter(s => s.finished === fin && (!mat || s.material === mat) &&
     words.every(w => `${label(s)} ${s.location} ${s.notes} spool ${s.id} ${isRainbow(s) ? "rainbow" : colorsOf(s).length > 1 ? "multi-colour multicolour" : ""}`.toLowerCase().includes(w)));
   if ($("sort").value === "low") list.sort((a, b) => a.remaining_g - b.remaining_g);
@@ -598,6 +626,7 @@ $("spoolForm").full_g.onfocus = e => lastFull = e.target.value;
 $("spoolForm").full_g.oninput = e => { const r = $("spoolForm").remaining_g; if (!editing && r.value === lastFull) r.value = e.target.value; lastFull = e.target.value; };
 
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$("band").onclick = e => { if (e.target.dataset.go) goTo(Number(e.target.dataset.go)); };
 $("addBtn").onclick = () => openSpool(); $("printBtn").onclick = () => { const s = state.spools.find(x => x.id === scanned()); openPrint(s && !s.finished ? s.id : null); }; $("addRow").onclick = () => addRow();
 for (const id of ["search", "material", "sort", "show"]) $(id).oninput = draw;
 $("more").onclick = () => { allPrints = true; draw(); };

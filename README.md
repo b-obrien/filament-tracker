@@ -43,6 +43,8 @@ download fails, the version you're running is left alone.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the total weight.
   The app subtracts the empty spool weight and shows the filament left. You can correct the
   empty spool weight there too, and it's remembered for that spool.
+- **The colour band** at the top shows every spool, as wide as the filament left on it. Click a
+  stripe to find that spool.
 - **Colour style** can be single, multi-colour (up to six colours you pick) or rainbow.
 - **Spool types** save the empty weight of each manufacturer's spools, such as Bambu Lab cardboard.
   Use **Edit** on a brand under **Settings** to add them, or do it while adding a spool. Then pick one and
@@ -131,3 +133,6 @@ rest:
 
 QR codes are drawn with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by
 Kazuhiko Arase (MIT licence), included in `static/qrcode.js`.
+
+The font is [M PLUS Rounded 1c](https://fonts.google.com/specimen/M+PLUS+Rounded+1c), under the
+SIL Open Font License. See `static/FONT-LICENSE.txt`.

@@ -15,7 +15,9 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 DB_FILE = DATA_DIR / "filament.db"
 STATIC = Path(__file__).parent / "static"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"),
-         "/qrcode.js": ("qrcode.js", "text/javascript; charset=utf-8")}
+         "/qrcode.js": ("qrcode.js", "text/javascript; charset=utf-8"),
+         "/rounded-500.woff2": ("rounded-500.woff2", "font/woff2"),
+         "/rounded-800.woff2": ("rounded-800.woff2", "font/woff2")}
 PORT = int(os.environ.get("PORT", "8484"))
 LOW_GRAMS = float(os.environ.get("LOW_GRAMS", "150"))
 CURRENCY = os.environ.get("CURRENCY", "$")
@@ -502,7 +504,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control",
+                         "max-age=604800" if kind == "font/woff2" else "no-store")
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
