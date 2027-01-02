@@ -39,8 +39,9 @@ download fails, the version you're running is left alone.
   the code. If the address changes, print new labels.
 - **Log print** after printing. Your slicer shows the grams per filament after slicing.
   For a multi-colour print, add one line per spool.
-- **Weigh** corrects drift: put the whole spool on a kitchen scale and type the reading.
-  The app subtracts the empty spool weight.
+- **Weigh** corrects drift: put the whole spool on a kitchen scale and type the total weight.
+  The app subtracts the empty spool weight and shows the filament left. You can correct the
+  empty spool weight there too, and it's remembered for that spool.
 - **Settings** is where you add, rename or remove brands, materials and locations. A new one you
   type while adding a spool joins the list by itself.
 - **Finish** puts a used-up roll away under Finished. **Delete** removes a spool for good, such as

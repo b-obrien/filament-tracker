@@ -68,6 +68,8 @@ input[type=color]{padding:4px;height:42px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
 .qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
+#weighHint{margin:-10px 0 14px}#weighForm label+label{margin-top:14px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
 .one{margin:18px 0 16px}
 /* QR labels are 50 x 25 mm, black on white even in dark mode */
 .label{width:50mm;height:25mm;padding:1.5mm;display:flex;gap:2mm;align-items:center;background:#fff;color:#000;font-size:8pt;line-height:1.2;overflow:hidden;break-inside:avoid}
@@ -141,7 +143,7 @@ input[type=color]{padding:4px;height:42px}
     <label>Filament left (g)<input name="remaining_g" type="number" inputmode="decimal" step="any"></label>
     <label>Price<input name="price" type="number" inputmode="decimal" step="any"></label>
     <label>Location<input name="location" list="places" autocomplete="off"></label>
-    <label class="wide">Empty spool weight (g)<input name="empty_g" type="number" inputmode="decimal" step="any"><span class="hint">Only used by Weigh. 250 is a starting guess; weigh an empty spool of this brand to be exact.</span></label>
+    <label class="wide">Empty spool weight (g)<input name="empty_g" type="number" inputmode="decimal" step="any"><span class="hint">Subtracted when you weigh the spool. 250 is a starting guess; weigh an empty spool of this brand to be exact.</span></label>
     <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
   </div>
   <p class="err" role="alert"></p>
@@ -160,8 +162,10 @@ input[type=color]{padding:4px;height:42px}
 
 <dialog id="weighDlg" aria-labelledby="weighTitle"><form id="weighForm" novalidate>
   <h2 id="weighTitle">Weigh spool</h2>
-  <label>Scale reading, filament and spool together (g)<input name="scale_g" type="number" inputmode="decimal" step="any"></label>
-  <p class="hint" id="weighHint"></p>
+  <p class="meta" id="weighHint"></p>
+  <label>Total weight, spool and filament together (g)<input name="scale_g" type="number" inputmode="decimal" step="any"></label>
+  <label>Minus empty spool weight (g)<input name="empty_g" type="number" inputmode="decimal" step="any"></label>
+  <p class="sum">Filament left <b id="weighLeft"></b></p>
   <p class="err" role="alert"></p>
   <div class="end"><button type="button" data-close>Cancel</button><button class="main">Save weight</button></div>
 </form></dialog>
@@ -305,8 +309,15 @@ function openSpool(s, copy) {
   open("spoolDlg");
 }
 function openWeigh(s) {
-  editing = s.id; $("weighForm").reset(); $("weighHint").textContent = `${label(s)}. The empty spool weight of ${g(s.empty_g)} is subtracted for you.`; open("weighDlg");
+  editing = s.id; $("weighForm").reset(); $("weighForm").elements.empty_g.value = s.empty_g;
+  $("weighHint").textContent = `${label(s)}, spool ${s.id}`;
+  showLeft(); open("weighDlg");
 }
+function showLeft() {
+  const f = $("weighForm").elements, left = f.scale_g.value - f.empty_g.value;
+  $("weighLeft").textContent = f.scale_g.value === "" || f.empty_g.value === "" ? "–" : left < 0 ? "Check weights" : g(left);
+}
+$("weighForm").oninput = showLeft;
 // Scanning a label goes straight to the Weigh box for that spool.
 function arrive() {
   const s = state.spools.find(x => x.id === scanned());

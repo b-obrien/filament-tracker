@@ -203,16 +203,19 @@ def edit_spool(db, spool_id, data):
 
 
 def weigh_spool(db, spool_id, data):
+    """Total weight on the scale, minus the empty spool, is the filament left."""
     spool = find_spool(db, spool_id)
-    left = round(number(data, "scale_g", "Scale reading") - spool["empty_g"], 2)
+    total = number(data, "scale_g", "Total weight")
+    empty = number(data, "empty_g", "Empty spool weight") if "empty_g" in data else spool["empty_g"]
+    left = round(total - empty, 2)
     if left < 0:
-        raise Problem(f'That is lighter than the empty spool ({spool["empty_g"]:g} g). '
-                      "Check the empty spool weight under Edit.")
+        raise Problem(f"The total is lighter than the empty spool ({empty:g} g). "
+                      "Check both weights.")
     if left > spool["full_g"]:
         raise Problem(f'That works out to {left:g} g of filament, more than the '
-                      f'{spool["full_g"]:g} g spool held. Check the empty spool weight under Edit.')
-    db.execute("UPDATE spools SET remaining_g=?, weighed_after=? WHERE id=?",
-               (left, last_print_id(db), spool_id))
+                      f'{spool["full_g"]:g} g spool held. Check both weights.')
+    db.execute("UPDATE spools SET remaining_g=?, empty_g=?, weighed_after=? WHERE id=?",
+               (left, empty, last_print_id(db), spool_id))
     return {"remaining_g": left}
 
 
