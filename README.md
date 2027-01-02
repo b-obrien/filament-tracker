@@ -42,6 +42,7 @@ download fails, the version you're running is left alone.
 - **Weigh** corrects drift: put the whole spool on a kitchen scale and type the total weight.
   The app subtracts the empty spool weight and shows the filament left. You can correct the
   empty spool weight there too, and it's remembered for that spool.
+- **Colour style** can be single, multi-colour (up to six colours you pick) or rainbow.
 - **Spool types** save the empty weight of each manufacturer's spools, such as Bambu Lab cardboard.
   Use **Edit** on a brand under **Settings** to add them, or do it while adding a spool. Then pick one and
   the weight is filled in.

@@ -68,9 +68,9 @@ LISTS = {
                    "Shelf", "Dry box"]),
 }
 SPOOL_COLS = ["id", "brand", "material", "color_name", "hex", "full_g", "remaining_g",
-              "empty_g", "price", "location", "notes", "finished", "weighed_after", "type_id"]
+              "empty_g", "price", "location", "notes", "finished", "weighed_after", "type_id", "colors"]
 PRINT_COLS = ["id", "spool_id", "name", "grams", "deducted_g", "cost", "created",
-              "spool_label", "hex"]
+              "spool_label", "hex", "colors"]
 
 
 class Problem(Exception):
@@ -111,12 +111,20 @@ def colour(data):
     return value.lower()
 
 
+def colours(data):
+    """One or more colours as text, such as "#ff0000,#0000ff". The first is the main one."""
+    given = str(data.get("colors") or data.get("hex") or "").split(",")
+    if len(given) > 8:
+        raise Problem("A spool can have up to 8 colours.")
+    return ",".join(colour({"hex": value}) for value in given)
+
+
 def read_spool(data):
     spool = {
         "brand": text(data, "brand", "Brand", True),
         "material": text(data, "material", "Material", True),
         "color_name": text(data, "color_name", "Colour name", True),
-        "hex": colour(data),
+        "colors": colours(data),
         "full_g": number(data, "full_g", "Filament when full", low=1),
         "remaining_g": number(data, "remaining_g", "Filament left"),
         "empty_g": number(data, "empty_g", "Empty spool weight"),
@@ -124,6 +132,7 @@ def read_spool(data):
         "location": text(data, "location", "Location"),
         "notes": text(data, "notes", "Notes", limit=2000),
     }
+    spool["hex"] = spool["colors"].split(",")[0]
     if spool["remaining_g"] > spool["full_g"]:
         raise Problem("Filament left can't be more than the spool held when full.")
     return spool
@@ -153,8 +162,13 @@ def list_type_brands(db):
 def set_up_database():
     with closing(connect()) as db, db:
         db.executescript(SCHEMA)
-        if "type_id" not in [r["name"] for r in db.execute("PRAGMA table_info(spools)")]:
-            db.execute("ALTER TABLE spools ADD COLUMN type_id INTEGER")
+        # Columns added since the first version
+        for table, column, kind in (("spools", "type_id", "INTEGER"), ("spools", "colors", "TEXT"),
+                                    ("prints", "colors", "TEXT")):
+            if column not in [r["name"] for r in db.execute(f"PRAGMA table_info({table})")]:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                if column == "colors":
+                    db.execute(f"UPDATE {table} SET colors=hex")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         # Each list is filled once, starting with what the spools already use.
         for step, (table, (column, _, starters)) in enumerate(LISTS.items(), 1):
@@ -287,11 +301,12 @@ def add_print(db, _id, data):
         db.execute("UPDATE spools SET remaining_g=? WHERE id=?",
                    (round(spool["remaining_g"] - deducted, 2), spool["id"]))
         db.execute(
-            "INSERT INTO prints (spool_id,name,grams,deducted_g,cost,created,spool_label,hex)"
-            " VALUES (?,?,?,?,?,?,?,?)",
+            "INSERT INTO prints (spool_id,name,grams,deducted_g,cost,created,spool_label,hex,colors)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
             (spool["id"], name, grams, deducted,
              round(grams * spool["price"] / spool["full_g"], 2), now,
-             f'{spool["brand"]} {spool["material"]} {spool["color_name"]}', spool["hex"]))
+             f'{spool["brand"]} {spool["material"]} {spool["color_name"]}', spool["hex"],
+             spool["colors"]))
     return {}
 
 
@@ -429,6 +444,7 @@ def restore_backup(db, _id, data):
         for table, cols in (("spools", SPOOL_COLS), ("prints", PRINT_COLS)):
             for row in data[table]:
                 colour(row)
+                row["colors"] = colours(row)  # missing in older backups
                 for key in cols:
                     if key == "id" or key.endswith("_g") or key in (
                             "grams", "price", "cost", "finished", "weighed_after"):

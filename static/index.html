@@ -67,6 +67,9 @@ input[type=color]{padding:4px;height:42px}
 .err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
+.picks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.picks input{width:64px;flex:none}.picks.one-only input{width:100%}
+.picks .pick{display:flex;align-items:center}.picks .pick button{border:0;background:none;padding:4px 8px;min-height:42px}
+.rainbow{height:42px;width:100%;border-radius:8px;border:1px solid var(--line)}
 .qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
 #weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.fold{text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
 #brandName{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:22px}#brandName label{flex:1}#brandName button{min-width:112px}#brandName .err{flex-basis:100%;margin:0}.types h3{font-size:1rem;margin:0 0 8px}.types .log{margin-bottom:18px}.sub{font-size:.9rem;font-weight:600}
@@ -141,7 +144,8 @@ input[type=color]{padding:4px;height:42px}
     <label>Brand<input name="brand" list="brands" autocomplete="off"></label>
     <label>Material<input name="material" list="materials" autocomplete="off"></label>
     <label>Colour name<input name="color_name" autocomplete="off"></label>
-    <label>Colour<input name="hex" type="color"></label>
+    <label>Colour style<select id="style"><option value="single">Single</option><option value="multi">Multi-colour</option><option value="rainbow">Rainbow</option></select></label>
+    <div class="wide"><div class="picks" id="picks" role="group" aria-label="Spool colours"></div></div>
     <label>Filament when full (g)<input name="full_g" type="number" inputmode="decimal" step="any"></label>
     <label>Filament left (g)<input name="remaining_g" type="number" inputmode="decimal" step="any"></label>
     <label>Price<input name="price" type="number" inputmode="decimal" step="any"></label>
@@ -240,6 +244,22 @@ async function run(job, msg) {
   try { await job(); await refresh(); if (msg) toast(msg); } catch (e) { toast(e.message); }
 }
 
+// Colours are kept as text, such as "#ff0000,#0000ff". Rainbow is this fixed set.
+const RAINBOW = "#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#3949ab,#8e24aa";
+const colorsOf = x => (x.colors || x.hex).split(",");
+const isRainbow = x => x.colors === RAINBOW;
+function swatch(x) { // CSS background for a small dot
+  const c = colorsOf(x);
+  if (isRainbow(x)) return `conic-gradient(${[...c, c[0]].join(",")})`;
+  return c.length === 1 ? c[0] : `conic-gradient(${c.map((h, i) => `${h} ${i * 100 / c.length}% ${(i + 1) * 100 / c.length}%`).join(",")})`;
+}
+function wound(s, r) { // the filament itself: one disc, or a slice per colour
+  const c = isRainbow(s) ? Array.from({length: 48}, (_, i) => `hsl(${i * 7.5} 85% 55%)`) : colorsOf(s);
+  if (c.length === 1) return `<circle cx="52" cy="52" r="${r}" fill="${esc(c[0])}" stroke="var(--rim)"/>`;
+  const at = i => { const a = (i / c.length - .25) * 2 * Math.PI; return `${(52 + r * Math.cos(a)).toFixed(2)} ${(52 + r * Math.sin(a)).toFixed(2)}`; };
+  return c.map((h, i) => `<path d="M52 52L${at(i)}A${r} ${r} 0 0 1 ${at(i + 1)}z" fill="${esc(h)}" stroke="${esc(h)}" stroke-width=".4"/>`).join("") + `<circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--rim)"/>`;
+}
+
 // Side view of a spool: the wound filament shrinks as it is used.
 function spoolSvg(s) {
   const hub = 17, full = 44, part = Math.min(1, s.remaining_g / s.full_g);
@@ -248,7 +268,7 @@ function spoolSvg(s) {
   for (let x = hub + 5; x < r - 1; x += 5) rings += `<circle cx="52" cy="52" r="${x}" fill="none" stroke="#808080" stroke-opacity=".35"/>`;
   return `<svg viewBox="0 0 104 104" role="img" aria-label="${Math.round(part * 100)}% left">
     <circle cx="52" cy="52" r="49" fill="none" stroke="var(--rim)" stroke-width="3"/>
-    ${part > 0 ? `<circle cx="52" cy="52" r="${r}" fill="${esc(s.hex)}" stroke="var(--rim)"/>` : ""}${rings}
+    ${part > 0 ? wound(s, r) : ""}${rings}
     <circle cx="52" cy="52" r="${hub}" fill="var(--card)" stroke="var(--rim)" stroke-width="3"/></svg>`;
 }
 function card(s) {
@@ -281,7 +301,7 @@ function draw() {
   const only = scanned();
   $("one").hidden = !only; $("totals").hidden = !!only; if (only) $("tools").hidden = true;
   const list = only ? state.spools.filter(s => s.id === only) : state.spools.filter(s => s.finished === fin && (!mat || s.material === mat) &&
-    words.every(w => `${label(s)} ${s.location} ${s.notes} spool ${s.id}`.toLowerCase().includes(w)));
+    words.every(w => `${label(s)} ${s.location} ${s.notes} spool ${s.id} ${isRainbow(s) ? "rainbow" : colorsOf(s).length > 1 ? "multi-colour multicolour" : ""}`.toLowerCase().includes(w)));
   if ($("sort").value === "low") list.sort((a, b) => a.remaining_g - b.remaining_g);
   if ($("sort").value === "loc") list.sort((a, b) => (a.location || "\uffff").localeCompare(b.location || "\uffff", undefined, {numeric: true}));
   $("spools").innerHTML = list.length ? `<div class="grid">${list.map(card).join("")}</div>`
@@ -293,7 +313,7 @@ function draw() {
   const all = only ? state.prints.filter(p => p.spool_id === only) : state.prints;
   const prints = allPrints ? all : all.slice(0, 15);
   $("history").hidden = !all.length; $("more").hidden = allPrints || all.length <= 15;
-  $("log").innerHTML = prints.map(p => `<li><span class="dot" style="background:${esc(p.hex)}"></span>
+  $("log").innerHTML = prints.map(p => `<li><span class="dot" style="background:${esc(swatch(p))}"></span>
     <div class="what">${esc(p.name)}<div class="meta">${esc(p.spool_label)}, ${esc(new Date(p.created).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}))}</div></div>
     <div class="num">${g(p.grams)}<div class="meta">${esc(money(p.cost))}</div></div>
     <button class="link" data-undo="${p.id}" aria-label="Undo ${esc(p.name)}">Undo</button></li>`).join("");
@@ -366,6 +386,18 @@ function useType() {
   if (f.type_id.value === "new") f.empty_g.value = "";
   typeNotes();
 }
+let picked = []; // the colours in the pickers on the spool form
+function drawPicks(colors) {
+  if (colors) picked = [...colors];
+  const style = $("style").value, box = $("picks");
+  box.className = `picks ${style === "single" ? "one-only" : ""}`;
+  if (style === "rainbow") { box.innerHTML = `<div class="rainbow" style="background:linear-gradient(90deg,${RAINBOW})"></div>`; return; }
+  while (style === "multi" && picked.length < 2) picked.push(picked[0] === "#f2b41b" ? "#1e88e5" : "#f2b41b");
+  const show = style === "single" ? picked.slice(0, 1) : picked;
+  box.innerHTML = show.map((h, i) => `<span class="pick"><input type="color" value="${esc(h)}" data-pick="${i}" aria-label="${style === "single" ? "Colour" : `Colour ${i + 1}`}">${show.length > 2 ? `<button type="button" data-unpick="${i}" aria-label="Remove colour ${i + 1}">&times;</button>` : ""}</span>`).join("")
+    + (style === "multi" && picked.length < 6 ? `<button type="button" id="addPick">Add colour</button>` : "");
+}
+const chosenColors = () => $("style").value === "rainbow" ? RAINBOW : ($("style").value === "single" ? picked.slice(0, 1) : picked).join(",");
 function openSpool(s, copy) {
   editing = s && !copy ? s.id : null;
   const v = s ? {...s, ...(copy ? {remaining_g: s.full_g, location: ""} : {})}
@@ -373,6 +405,8 @@ function openSpool(s, copy) {
   $("spoolTitle").textContent = editing ? "Edit spool" : "Add spool";
   for (const el of $("spoolForm").elements) if (el.name) el.value = v[el.name] ?? "";
   fillTypes(v.type_id);
+  $("style").value = isRainbow(v) ? "rainbow" : colorsOf(v).length > 1 ? "multi" : "single";
+  drawPicks(isRainbow(v) ? ["#178a72"] : colorsOf(v));
   open("spoolDlg");
 }
 function openWeigh(s) {
@@ -452,7 +486,7 @@ function onSave(formId, send, msg, after) {
     finally { btn.disabled = false; }
   };
 }
-onSave("spoolForm", d => { d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved", out => { if (out.id) openQr(state.spools.find(s => s.id === out.id)); });
+onSave("spoolForm", d => { d.colors = chosenColors(); d.price = d.price || 0; d.empty_g = d.empty_g || 0; return editing ? api("PUT", `/api/spools/${editing}`, d) : api("POST", "/api/spools", d); }, "Spool saved", out => { if (out.id) openQr(state.spools.find(s => s.id === out.id)); });
 onSave("weighForm", d => api("POST", `/api/spools/${editing}/weigh`, d), "Weight saved");
 onSave("printForm", d => api("POST", "/api/prints", {name: d.name, used: [...$("rows").children].map(r => ({spool_id: Number(r.querySelector("select").value), grams: r.querySelector("input").value}))}), "Print saved");
 
@@ -496,6 +530,12 @@ $("labels").onclick = () => printLabels(state.spools.filter(s => !s.finished));
 $("qrPrint").onclick = () => printLabels([qrSpool]);
 $("qrSave").onclick = () => saveLabel(qrSpool);
 
+$("style").onchange = () => drawPicks();
+$("picks").oninput = e => { picked[e.target.dataset.pick] = e.target.value; };
+$("picks").onclick = e => {
+  if (e.target.id === "addPick") { picked.push("#cccccc"); drawPicks(); $("picks").querySelector(`[data-pick="${picked.length - 1}"]`).focus(); }
+  if (e.target.dataset.unpick) { picked.splice(Number(e.target.dataset.unpick), 1); drawPicks(); }
+};
 $("spoolForm").elements.type_id.onchange = useType;
 $("spoolForm").elements.brand.oninput = () => {
   const f = $("spoolForm").elements, kept = f.type_id.value, types = brandTypes();
