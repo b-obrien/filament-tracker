@@ -250,11 +250,18 @@ const colorsOf = x => (x.colors || x.hex).split(",");
 const isRainbow = x => x.colors === RAINBOW;
 function swatch(x) { // CSS background for a small dot
   const c = colorsOf(x);
-  if (isRainbow(x)) return `conic-gradient(${[...c, c[0]].join(",")})`;
-  return c.length === 1 ? c[0] : `conic-gradient(${c.map((h, i) => `${h} ${i * 100 / c.length}% ${(i + 1) * 100 / c.length}%`).join(",")})`;
+  return c.length === 1 ? c[0] : `conic-gradient(${[...c, c[0]].join(",")})`;
 }
-function wound(s, r) { // the filament itself: one disc, or a slice per colour
-  const c = isRainbow(s) ? Array.from({length: 48}, (_, i) => `hsl(${i * 7.5} 85% 55%)`) : colorsOf(s);
+// Blend a list of colours around a circle and back to the first, in small steps.
+function blend(colors, steps) {
+  const rgb = colors.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  return Array.from({length: steps}, (_, k) => {
+    const at = k * rgb.length / steps, i = Math.floor(at), a = rgb[i], b = rgb[(i + 1) % rgb.length];
+    return `rgb(${a.map((v, n) => Math.round(Math.sqrt(v * v + (b[n] * b[n] - v * v) * (at - i)))).join(" ")})`;
+  });
+}
+function wound(s, r) { // the filament itself: one disc, or many thin slices that blend
+  const c = isRainbow(s) ? Array.from({length: 48}, (_, i) => `hsl(${i * 7.5} 85% 55%)`) : colorsOf(s).length > 1 ? blend(colorsOf(s), 72) : colorsOf(s);
   if (c.length === 1) return `<circle cx="52" cy="52" r="${r}" fill="${esc(c[0])}" stroke="var(--rim)"/>`;
   const at = i => { const a = (i / c.length - .25) * 2 * Math.PI; return `${(52 + r * Math.cos(a)).toFixed(2)} ${(52 + r * Math.sin(a)).toFixed(2)}`; };
   return c.map((h, i) => `<path d="M52 52L${at(i)}A${r} ${r} 0 0 1 ${at(i + 1)}z" fill="${esc(h)}" stroke="${esc(h)}" stroke-width=".4"/>`).join("") + `<circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--rim)"/>`;
@@ -386,6 +393,7 @@ function useType() {
   if (f.type_id.value === "new") f.empty_g.value = "";
   typeNotes();
 }
+const showMix = () => { if ($("mix")) $("mix").style.background = `linear-gradient(90deg,${picked.join(",")})`; };
 let picked = []; // the colours in the pickers on the spool form
 function drawPicks(colors) {
   if (colors) picked = [...colors];
@@ -395,7 +403,9 @@ function drawPicks(colors) {
   while (style === "multi" && picked.length < 2) picked.push(picked[0] === "#f2b41b" ? "#1e88e5" : "#f2b41b");
   const show = style === "single" ? picked.slice(0, 1) : picked;
   box.innerHTML = show.map((h, i) => `<span class="pick"><input type="color" value="${esc(h)}" data-pick="${i}" aria-label="${style === "single" ? "Colour" : `Colour ${i + 1}`}">${show.length > 2 ? `<button type="button" data-unpick="${i}" aria-label="Remove colour ${i + 1}">&times;</button>` : ""}</span>`).join("")
-    + (style === "multi" && picked.length < 6 ? `<button type="button" id="addPick">Add colour</button>` : "");
+    + (style === "multi" && picked.length < 6 ? `<button type="button" id="addPick">Add colour</button>` : "")
+    + (style === "multi" ? `<div class="rainbow" id="mix"></div>` : "");
+  showMix();
 }
 const chosenColors = () => $("style").value === "rainbow" ? RAINBOW : ($("style").value === "single" ? picked.slice(0, 1) : picked).join(",");
 function openSpool(s, copy) {
@@ -531,7 +541,7 @@ $("qrPrint").onclick = () => printLabels([qrSpool]);
 $("qrSave").onclick = () => saveLabel(qrSpool);
 
 $("style").onchange = () => drawPicks();
-$("picks").oninput = e => { picked[e.target.dataset.pick] = e.target.value; };
+$("picks").oninput = e => { picked[e.target.dataset.pick] = e.target.value; showMix(); };
 $("picks").onclick = e => {
   if (e.target.id === "addPick") { picked.push("#cccccc"); drawPicks(); $("picks").querySelector(`[data-pick="${picked.length - 1}"]`).focus(); }
   if (e.target.dataset.unpick) { picked.splice(Number(e.target.dataset.unpick), 1); drawPicks(); }
