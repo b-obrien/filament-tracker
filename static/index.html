@@ -68,7 +68,12 @@ input[type=color]{padding:4px;height:42px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 32px)}
 [hidden]{display:none!important}
 .qr{min-height:0!important;padding:2px 0!important;margin-left:10px;font-size:.9rem}
-#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.lower{margin-top:36px}#typeAdd input{flex:1 1 170px}#typeAdd .err{flex-basis:100%;margin:0}#weighForm label+label,#typeForm label+label{margin-top:14px}
+#weighHint,#typeBrand{margin:-10px 0 14px}.flat{margin:-6px 0 0}.log li:has(.types){flex-wrap:wrap}
+.fold{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:0;min-height:0}.fold .meta{display:block}
+.arrow{width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 2px}[aria-expanded=true] .arrow{transform:rotate(45deg)}
+.types{flex:0 0 100%;padding:4px 0 8px 22px}.sub{font-size:.9rem;font-weight:600}.type{display:flex;align-items:center;gap:8px;padding:6px 0}
+.types form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.types form input:first-child{flex:1 0 100%}.types form input+input{flex:1 1 120px;width:auto;min-width:0}.types .err{flex-basis:100%;margin:0}
+#weighForm label+label,#typeForm label+label{margin-top:14px}
 .sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px}.sum b{font-size:1.5rem;font-variant-numeric:tabular-nums}
 .one{margin:18px 0 16px}
 /* QR labels are 50 x 25 mm, black on white even in dark mode */
@@ -94,13 +99,7 @@ input[type=color]{padding:4px;height:42px}
   <button id="printBtn" class="main">Log print</button>
 </header>
 <main id="settings" hidden>
-  <section id="types">
-    <h2>Spool types</h2>
-    <p class="meta intro">The weight of each manufacturer's empty spools. Pick one when you add a spool and its weight is filled in.</p>
-    <form class="tools" id="typeAdd" novalidate><input name="brand" list="brands" placeholder="Brand" aria-label="Brand" autocomplete="off"><input name="name" placeholder="Spool type, such as Cardboard" aria-label="Spool type" autocomplete="off"><input name="empty_g" type="number" inputmode="decimal" step="any" placeholder="Empty weight (g)" aria-label="Empty weight in grams"><button class="main">Add spool type</button><p class="err" role="alert"></p></form>
-    <ul class="log" id="typeList"></ul>
-  </section>
-  <p class="meta intro lower">These are suggested when you add a spool. Renaming one updates every spool that uses it.</p>
+  <p class="meta intro">These are suggested when you add a spool. Renaming one updates every spool that uses it. Click a brand to set up its spool types and their empty weights.</p>
   <div class="lists">
   <section data-list="brands">
     <h2>Brands</h2>
@@ -301,15 +300,26 @@ function draw() {
 // Brands, materials and locations work the same way on the Settings page.
 const WORD = {brands: "brand", materials: "material", locations: "location"};
 const cap = w => w[0].toUpperCase() + w.slice(1);
+let openBrand = null; // the brand whose spool types are showing
+const typesOf = brand => state.spool_types.filter(t => t.brand.toLowerCase() === brand.trim().toLowerCase());
+function typePanel(b, types) {
+  return `<div class="types"><div class="sub">Spool types</div>${types.map(t => `<div class="type"><div class="what">${esc(t.name)}<div class="meta">${g(t.empty_g)} empty</div></div>
+      <button class="link" data-type-edit="${t.id}" aria-label="Edit ${esc(b.name)} ${esc(t.name)}">Edit</button><button class="link" data-type-drop="${t.id}" aria-label="Remove ${esc(b.name)} ${esc(t.name)}">Remove</button></div>`).join("")}
+    <form novalidate data-brand="${esc(b.name)}"><input name="name" placeholder="New type, such as Cardboard" aria-label="New spool type" autocomplete="off"><input name="empty_g" type="number" inputmode="decimal" step="any" placeholder="Empty weight (g)" aria-label="Empty weight in grams"><button>Add type</button><p class="err" role="alert"></p></form></div>`;
+}
 function drawLists() {
-  $("typeList").hidden = !state.spool_types.length;
-  $("typeList").innerHTML = state.spool_types.map(t => `<li><div class="what">${esc(t.brand)}, ${esc(t.name)}<div class="meta">${t.spools ? `${t.spools} ${t.spools === 1 ? "spool" : "spools"}` : "No spools"}</div></div>
-    <div class="num">${g(t.empty_g)}</div><button class="link" data-edit="${t.id}" aria-label="Edit ${esc(t.brand)} ${esc(t.name)}">Edit</button><button class="link" data-drop="${t.id}" aria-label="Remove ${esc(t.brand)} ${esc(t.name)}">Remove</button></li>`).join("");
   for (const box of document.querySelectorAll("[data-list]")) {
     const rows = state[box.dataset.list], ul = box.querySelector("ul");
     ul.hidden = !rows.length;
-    ul.innerHTML = rows.map(b => `<li><div class="what">${esc(b.name)}<div class="meta">${b.spools ? `${b.spools} ${b.spools === 1 ? "spool" : "spools"}` : "No spools"}</div></div>
-      <button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button></li>`).join("");
+    const brands = box.dataset.list === "brands";
+    ul.innerHTML = rows.map(b => {
+      const used = b.spools ? `${b.spools} ${b.spools === 1 ? "spool" : "spools"}` : "No spools";
+      const types = brands ? typesOf(b.name) : [], shown = brands && b.id === openBrand;
+      const what = brands
+        ? `<button class="what fold" data-fold="${b.id}" aria-expanded="${shown}"><span class="arrow" aria-hidden="true"></span><span>${esc(b.name)}<span class="meta">${used}${types.length ? `, ${types.length} ${types.length === 1 ? "type" : "types"}` : ""}</span></span></button>`
+        : `<div class="what">${esc(b.name)}<div class="meta">${used}</div></div>`;
+      return `<li>${what}<button class="link" data-rename="${b.id}" aria-label="Rename ${esc(b.name)}">Rename</button><button class="link" data-drop="${b.id}" aria-label="Remove ${esc(b.name)}">Remove</button>${shown ? typePanel(b, types) : ""}</li>`;
+    }).join("");
   }
 }
 const scanned = () => Number((location.hash.match(/^#spool-(\d+)$/) || [])[1] || 0);
@@ -323,10 +333,7 @@ function showPage() {
 
 function open(id) { const d = $(id); d.querySelector(".err").textContent = ""; d.showModal(); }
 // The spool types on offer follow the brand that's typed in.
-function brandTypes() {
-  const b = $("spoolForm").elements.brand.value.trim().toLowerCase();
-  return state.spool_types.filter(t => t.brand.toLowerCase() === b);
-}
+const brandTypes = () => typesOf($("spoolForm").elements.brand.value);
 function fillTypes(pick) {
   const f = $("spoolForm").elements, b = f.brand.value.trim();
   f.type_id.innerHTML = `<option value="">Not set</option>` + brandTypes().map(t => `<option value="${t.id}">${esc(t.name)} (${g(t.empty_g)})</option>`).join("") + (b ? `<option value="new">Add new type…</option>` : "");
@@ -453,7 +460,7 @@ for (const box of document.querySelectorAll("[data-list]")) {
   box.querySelector("ul").onclick = e => {
     const {rename, drop} = e.target.dataset, b = state[kind].find(x => x.id === Number(rename || drop));
     if (rename) { list = kind; editing = b.id; $("renameTitle").textContent = `Rename ${word}`; $("renameForm").elements.name.value = b.name; open("renameDlg"); }
-    if (drop && (!b.spools || confirm(`Remove ${b.name} from the list? Spools that use it keep their ${word}.`))) run(() => api("DELETE", `/api/${kind}/${b.id}`), `${cap(word)} removed`);
+    if (drop && ((!b.spools && !(kind === "brands" && typesOf(b.name).length)) || confirm(`Remove ${b.name} from the list? Spools that use it keep their ${word}.${kind === "brands" && typesOf(b.name).length ? " Its spool types are removed too." : ""}`))) run(() => api("DELETE", `/api/${kind}/${b.id}`), `${cap(word)} removed`);
   };
 }
 $("setBtn").onclick = () => location.hash = location.hash === "#settings" ? "" : "settings";
@@ -472,17 +479,22 @@ $("spoolForm").elements.brand.oninput = () => {
   if (String(next) !== kept) useType();
 };
 onSave("typeForm", d => api("PUT", `/api/spool_types/${editing}`, d), "Spool type saved");
-$("typeAdd").onsubmit = async e => {
+const brandBox = document.querySelector("[data-list=brands] ul");
+brandBox.onsubmit = async e => {
   e.preventDefault();
   const form = e.target, err = form.querySelector(".err"); err.textContent = "";
-  try { await api("POST", "/api/spool_types", Object.fromEntries(new FormData(form))); form.reset(); await refresh(); toast("Spool type added"); }
-  catch (x) { err.textContent = x.message; }
+  try {
+    await api("POST", "/api/spool_types", {...Object.fromEntries(new FormData(form)), brand: form.dataset.brand});
+    await refresh(); toast("Spool type added");
+  } catch (x) { err.textContent = x.message; }
 };
-$("typeList").onclick = e => {
-  const {edit, drop} = e.target.dataset, t = state.spool_types.find(x => x.id === Number(edit || drop));
-  if (edit) { editing = t.id; $("typeBrand").textContent = t.brand; const f = $("typeForm").elements; f.name.value = t.name; f.empty_g.value = t.empty_g; open("typeDlg"); }
-  if (drop && (!t.spools || confirm(`Remove ${t.brand} ${t.name}? Spools that use it keep their empty weight.`))) run(() => api("DELETE", `/api/spool_types/${t.id}`), "Spool type removed");
-};
+brandBox.addEventListener("click", e => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const {fold, typeEdit, typeDrop} = btn.dataset, t = state.spool_types.find(x => x.id === Number(typeEdit || typeDrop));
+  if (fold) { openBrand = openBrand === Number(fold) ? null : Number(fold); drawLists(); brandBox.querySelector(`[data-fold="${fold}"]`).focus(); }
+  if (typeEdit) { editing = t.id; $("typeBrand").textContent = t.brand; const f = $("typeForm").elements; f.name.value = t.name; f.empty_g.value = t.empty_g; open("typeDlg"); }
+  if (typeDrop && (!t.spools || confirm(`Remove ${t.brand} ${t.name}? Spools that use it keep their empty weight.`))) run(() => api("DELETE", `/api/spool_types/${t.id}`), "Spool type removed");
+});
 
 // Keep "left" in step with "full" while adding a new, unopened spool.
 let lastFull = "";

@@ -144,6 +144,12 @@ def list_name(db, table, name):
     return db.execute(f"SELECT name FROM {table} WHERE name=?", (name,)).fetchone()[0]
 
 
+def list_type_brands(db):
+    """Spool types are shown under their brand, so that brand has to be in the list."""
+    for row in db.execute("SELECT DISTINCT brand FROM spool_types").fetchall():
+        list_name(db, "brands", row["brand"])
+
+
 def set_up_database():
     with closing(connect()) as db, db:
         db.executescript(SCHEMA)
@@ -157,6 +163,7 @@ def set_up_database():
                 for name in used + starters:
                     list_name(db, table, name)
         db.execute(f"PRAGMA user_version={len(LISTS)}")
+        list_type_brands(db)
 
 
 def last_print_id(db):
@@ -393,7 +400,10 @@ def list_actions(table):
 
     def remove(db, item_id, _data):
         """Takes it off the list only; spools that use it are left as they are."""
-        find(db, item_id)
+        name = find(db, item_id)["name"]
+        if table == "brands":  # its spool types go too; spools keep their empty weight
+            for row in db.execute("SELECT id FROM spool_types WHERE brand=?", (name,)).fetchall():
+                delete_type(db, row["id"], None)
         db.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
         return {}
 
@@ -442,6 +452,7 @@ def restore_backup(db, _id, data):
             else:  # a backup from before this list existed
                 for row in data["spools"]:
                     list_name(db, table, row[column])
+        list_type_brands(db)
     except (KeyError, TypeError, AttributeError, sqlite3.Error, Problem):
         raise Problem("That backup file is damaged, so nothing was changed.") from None
     return {}
